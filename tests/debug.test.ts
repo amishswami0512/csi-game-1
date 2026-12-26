@@ -17,7 +17,7 @@ it('debug controls set level, wave, weapon and invincibility', () => {
   expect([run.level, run.player.maxHealth, run.player.health, run.player.defense]).toEqual([25, 220, 220, 48]);
   run.setLevel(1);
   expect([run.player.maxHealth, run.player.health, run.player.defense]).toEqual([100, 100, 0]);
-  run.equip(WEAPONS.at(-1)!);
+  run.equip(WEAPONS.find((w) => w.name === 'Minigun')!);
   expect(run.weapon.name).toBe('Minigun');
   for (let i = 0; i < 200; i++) run.step(1 / 60, 0, 0);
   run.startWave(10);

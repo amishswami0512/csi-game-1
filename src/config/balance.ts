@@ -51,21 +51,33 @@ export const DEFENSE_HALF = 50;
 export const RARITIES = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'] as const;
 export type Rarity = (typeof RARITIES)[number];
 
-/** odds: base percent. luckGain: k in the Luck formula. level: when it unlocks. */
-export const RARITY: Record<Rarity, { readonly odds: number; readonly luckGain: number; readonly level: number }> = {
-  Common: { odds: 73.5, luckGain: 0, level: 1 },
-  Uncommon: { odds: 15, luckGain: 0.5, level: 1 },
-  Rare: { odds: 8.5, luckGain: 1, level: 8 },
-  Epic: { odds: 2.5, luckGain: 1.5, level: 15 },
-  Legendary: { odds: 0.5, luckGain: 2, level: 25 },
+/** luckGain: k in the Luck formula. level: when weapons of this rarity unlock. */
+export const RARITY: Record<Rarity, { readonly luckGain: number; readonly level: number }> = {
+  Common: { luckGain: 0, level: 1 },
+  Uncommon: { luckGain: 0.5, level: 1 },
+  Rare: { luckGain: 1, level: 8 },
+  Epic: { luckGain: 1.5, level: 15 },
+  Legendary: { luckGain: 2, level: 25 },
+};
+
+/** What is being rolled: a weapon card, or the chest of a mini or major boss. */
+export type OddsTable = 'weapon' | 'mini' | 'major';
+
+/** base: percent from Common to Legendary. cap: highest Legendary chance at any Luck; the excess goes to Common. */
+export const ODDS: Record<OddsTable, { readonly base: readonly number[]; readonly cap: number }> = {
+  weapon: { base: [70.5, 15, 8.5, 4.5, 1.5], cap: 4 },
+  mini: { base: [67.5, 15, 8.5, 6.25, 2.75], cap: 8 },
+  major: { base: [47.5, 20, 13.5, 11.25, 7.75], cap: 15 },
 };
 /** Luck at which half of its full effect is reached. */
 export const LUCK_HALF = 10;
-/** Highest chance of a Legendary, in percent. The excess goes to Common. */
-export const LEGENDARY_CAP = 3;
 
 export type ShotSound =
-  | 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'burst' | 'rifle' | 'sniper' | 'plasma' | 'minigun';
+  | 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'burst' | 'rifle' | 'sniper' | 'plasma' | 'minigun'
+  | 'uzi' | 'hornet' | 'crossbow' | 'janus' | 'comet' | 'voidCannon';
+
+/** How a bullet is drawn. Colour always follows the safe and danger rule. */
+export type BulletLook = 'round' | 'bolt' | 'comet' | 'void';
 
 export interface WeaponStats {
   readonly name: string;
@@ -83,8 +95,19 @@ export interface WeaponStats {
   readonly burst: number;
   /** Full width of the firing cone, in radians. */
   readonly spread: number;
-  /** Passes through enemies until it bounces. */
-  readonly pierce: boolean;
+  /** Enemies it passes through before being used up. Only until it bounces. */
+  readonly pierce: number;
+  /** Shove given to enemies it hits, in px/s. Bosses ignore it. */
+  readonly knockback: number;
+  /** Speed gained in flight, in px/s per second. */
+  readonly accel: number;
+  /** Turning speed towards enemies in radians/s. Only until it bounces. */
+  readonly homing: number;
+  /** Drags enemies near its path towards it, in px/s. Only until it bounces. */
+  readonly pull: number;
+  /** Fires the same shot backwards too. */
+  readonly rear: boolean;
+  readonly look: BulletLook;
   /** Seconds to reach full fire rate after picking it up. */
   readonly spinUp: number;
   readonly sound: ShotSound;
@@ -95,7 +118,8 @@ const weapon = (
   note: string, extra: Partial<WeaponStats> = {},
 ): WeaponStats => ({
   name, rarity, damage, shotsPerSecond, bulletSpeed, note,
-  bulletRadius: 5, pellets: 1, burst: 1, spread: 0, pierce: false, spinUp: 0, sound: 'pistol', ...extra,
+  bulletRadius: 5, pellets: 1, burst: 1, spread: 0, pierce: 0, spinUp: 0, sound: 'pistol',
+  knockback: 0, accel: 0, homing: 0, pull: 0, rear: false, look: 'round', ...extra,
 });
 
 export const PISTOL = weapon('Pistol', 'Common', 20, 3, 600, 'Steady and simple');
@@ -106,10 +130,16 @@ export const WEAPONS: readonly WeaponStats[] = [
   weapon('SMG', 'Common', 9, 8, 600, 'Fast with a slight spread', { bulletRadius: 4, spread: 0.14, sound: 'smg' }),
   weapon('Shotgun', 'Uncommon', 12, 1.2, 550, '6 pellets in a wide cone', { bulletRadius: 4, pellets: 6, spread: 0.6, sound: 'shotgun' }),
   weapon('Burst Rifle', 'Uncommon', 18, 1.8, 700, 'Tight bursts of 3', { bulletRadius: 4.5, burst: 3, spread: 0.03, sound: 'burst' }),
+  weapon('Uzi', 'Uncommon', 8, 12, 620, 'Sprays wildly, never lets up', { bulletRadius: 3.5, spread: 0.3, sound: 'uzi' }),
+  weapon('Hornet', 'Uncommon', 14, 5, 480, 'Bullets steer towards enemies until they bounce', { bulletRadius: 4, spread: 0.2, homing: 5, sound: 'hornet' }),
   weapon('Assault Rifle', 'Rare', 22, 6, 750, 'Good at everything', { spread: 0.05, sound: 'rifle' }),
-  weapon('Sniper', 'Rare', 90, 0.9, 1100, 'Pierces enemies until it bounces', { pierce: true, sound: 'sniper' }),
-  weapon('Plasma Rifle', 'Epic', 45, 4, 650, 'Large bullets', { bulletRadius: 11, sound: 'plasma' }),
-  weapon('Minigun', 'Legendary', 16, 16, 750, 'Spins up, wide spread', { bulletRadius: 4, spread: 0.32, spinUp: 1.5, sound: 'minigun' }),
+  weapon('Sniper', 'Rare', 90, 0.9, 1100, 'Pierces enemies until it bounces', { pierce: Infinity, sound: 'sniper' }),
+  weapon('Crossbow', 'Rare', 72, 1.3, 900, 'Heavy bolts throw enemies back and pierce one', { pierce: 1, knockback: 520, look: 'bolt', sound: 'crossbow' }),
+  weapon('Janus', 'Rare', 24, 3.2, 680, 'Fires forwards and backwards at once', { rear: true, sound: 'janus' }),
+  weapon('Plasma Rifle', 'Epic', 60, 4, 650, 'Large bullets that pierce one enemy', { bulletRadius: 11, pierce: 1, sound: 'plasma' }),
+  weapon('Comet Sling', 'Epic', 105, 2.1, 260, 'Starts slow, then races away and hits like a cart', { bulletRadius: 9, accel: 1500, knockback: 300, look: 'comet', sound: 'comet' }),
+  weapon('Minigun', 'Legendary', 20, 16, 750, 'Spins up, wide spread', { bulletRadius: 4, spread: 0.32, spinUp: 1.5, sound: 'minigun' }),
+  weapon('Void Cannon', 'Legendary', 150, 1.9, 460, 'Drags enemies in and pierces them all', { bulletRadius: 15, pierce: Infinity, pull: 260, look: 'void', sound: 'voidCannon' }),
 ];
 
 export const GUN = {
@@ -117,6 +147,17 @@ export const GUN = {
   /** Fire rate at the start of a spin-up, as a fraction of full. */
   spinStart: 0.2,
 } as const;
+
+export const BULLET_AI = {
+  /** Homing bullets only notice enemies this near, and within this angle of their path. */
+  homingRange: 300,
+  homingAngle: 1.1,
+  pullRange: 150,
+  maxSpeed: 1500,
+} as const;
+
+/** Time constant for a knocked-back enemy to stop sliding. */
+export const KNOCKBACK_TIME = 0.12;
 
 export const LEVEL = { firstXp: 20, xpStep: 10, maxHealth: 5, heal: 5, defense: 2 } as const;
 
@@ -314,6 +355,8 @@ export const AUDIO = {
   sounds: {
     pistol: sound(0.42), revolver: sound(0.55), smg: sound(0.27), shotgun: sound(0.5), burst: sound(0.36),
     rifle: sound(0.36), sniper: sound(0.52), plasma: sound(0.42), minigun: sound(0.24),
+    uzi: sound(0.24), hornet: sound(0.3), crossbow: sound(0.55), janus: sound(0.42), comet: sound(0.5),
+    voidCannon: sound(0.6),
     ricochet: sound(0.34, 0.035), fizzle: sound(0.12, 0.04),
     enemyHit: sound(0.24, 0.035), enemyDeath: sound(0.42, 0.04), enemyShot: sound(0.3, 0.05),
     hurt: sound(0.7, 0.05, true), selfHurt: sound(0.75, 0.05, true),

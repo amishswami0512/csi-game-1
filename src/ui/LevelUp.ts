@@ -17,7 +17,7 @@ const ATTRIBUTE_TEXT: Record<Attribute, { name: string; about: string; read: (p:
   dodgeCooldown: { name: 'Observation', about: 'Shorter cooldown', read: (p) => seconds(p.dodgeCooldown) },
 };
 
-const bulletsPerPull = (w: WeaponStats): number => w.pellets * w.burst;
+const bulletsPerPull = (w: WeaponStats): number => w.pellets * w.burst * (w.rear ? 2 : 1);
 
 function damageText(w: WeaponStats): string {
   return bulletsPerPull(w) > 1 ? `${w.damage} × ${bulletsPerPull(w)}` : String(w.damage);

@@ -1,4 +1,4 @@
-import { ARENA, BULLET } from '../config/balance';
+import { ARENA, BULLET, BULLET_AI, type BulletLook } from '../config/balance';
 import { sweepCircleBounds, sweepCircleRect, sweepPointCircle, type Rect, type SweepHit } from '../core/geometry';
 
 export interface Bullet {
@@ -14,8 +14,15 @@ export interface Bullet {
   bounces: number;
   /** Distance covered since firing or since the bounce. The trail never reaches past it. */
   travelled: number;
-  /** Enemies already passed through, or null if this bullet does not pierce. */
-  pierced: Set<Circle> | null;
+  /** Enemies it may still pass through, and those it already has. */
+  pierceLeft: number;
+  readonly pierced: Set<Circle>;
+  readonly look: BulletLook;
+  readonly knockback: number;
+  readonly accel: number;
+  /** Homing and pull end at the bounce, so a bullet never chases the player. */
+  homing: number;
+  pull: number;
   /** The player has already dodged this bullet, so it can no longer hit them. */
   dodged: boolean;
 }
@@ -24,6 +31,8 @@ export interface Circle {
   readonly x: number;
   readonly y: number;
   readonly radius: number;
+  /** Out of reach, such as a boss underground. Bullets pass over it. */
+  readonly hidden?: boolean;
 }
 
 /** The bullet as it was at that moment. A live bullet may bounce and change within the same step. */
@@ -34,6 +43,7 @@ interface Moment {
   readonly dy: number;
   readonly radius: number;
   readonly damage: number;
+  readonly knockback: number;
 }
 
 export type BulletEvent<T extends Circle> = Moment & (
@@ -42,13 +52,19 @@ export type BulletEvent<T extends Circle> = Moment & (
   | { type: 'hitEnemy'; enemy: T }
 );
 
-const moment = ({ x, y, dx, dy, radius, damage }: Bullet): Moment => ({ x, y, dx, dy, radius, damage });
+const moment = ({ x, y, dx, dy, radius, damage, knockback }: Bullet): Moment =>
+  ({ x, y, dx, dy, radius, damage, knockback });
 
 export interface ShotSpec {
   damage: number;
   speed: number;
   radius: number;
-  pierce?: boolean;
+  pierce?: number;
+  knockback?: number;
+  accel?: number;
+  homing?: number;
+  pull?: number;
+  look?: BulletLook;
 }
 
 /** Asked at the moment of impact. Returning true means the player slipped past it. */
@@ -58,6 +74,26 @@ const neverDodge: Dodge = () => false;
 
 /** A bullet can hurt the player only once it has bounced. */
 export const isArmed = (b: Bullet): boolean => b.bounces > 0;
+
+/** Turns a bullet towards the nearest enemy ahead of it. */
+function steer(b: Bullet, enemies: readonly Circle[], maxTurn: number): void {
+  const heading = Math.atan2(b.dy, b.dx);
+  let nearest: number = BULLET_AI.homingRange;
+  let turn = 0;
+  for (const e of enemies) {
+    if (e.hidden) continue;
+    const dist = Math.hypot(e.x - b.x, e.y - b.y);
+    if (dist >= nearest) continue;
+    const off = Math.atan2(e.y - b.y, e.x - b.x) - heading;
+    const angle = Math.atan2(Math.sin(off), Math.cos(off));
+    if (Math.abs(angle) > BULLET_AI.homingAngle) continue;
+    nearest = dist;
+    turn = angle;
+  }
+  const next = heading + Math.max(-maxTurn, Math.min(maxTurn, turn));
+  b.dx = Math.cos(next);
+  b.dy = Math.sin(next);
+}
 
 /** Owns the player's bullets and all the bullet rules. Knows nothing about drawing. */
 export class BulletSystem<T extends Circle = Circle> {
@@ -81,7 +117,9 @@ export class BulletSystem<T extends Circle = Circle> {
     const bullet: Bullet = {
       x, y, dx: Math.cos(angle), dy: Math.sin(angle),
       speed: spec.speed, radius: spec.radius, damage: spec.damage,
-      age: 0, bounces: 0, travelled: 0, pierced: spec.pierce ? new Set() : null, dodged: false,
+      age: 0, bounces: 0, travelled: 0, dodged: false,
+      pierceLeft: spec.pierce ?? 0, pierced: new Set(), look: spec.look ?? 'round',
+      knockback: spec.knockback ?? 0, accel: spec.accel ?? 0, homing: spec.homing ?? 0, pull: spec.pull ?? 0,
     };
     if (this.travel(bullet, muzzle, player, enemies, events)) this.bullets.push(bullet);
   }
@@ -90,6 +128,8 @@ export class BulletSystem<T extends Circle = Circle> {
     let kept = 0;
     for (const b of this.bullets) {
       const time = Math.min(dt, BULLET.lifetime - b.age);
+      if (b.homing > 0) steer(b, enemies, b.homing * time);
+      b.speed = Math.min(Math.max(b.speed, BULLET_AI.maxSpeed), b.speed + b.accel * time);
       if (!this.travel(b, b.speed * time, player, enemies, events)) continue;
       b.age += dt;
       if (b.age >= BULLET.lifetime) {
@@ -112,7 +152,7 @@ export class BulletSystem<T extends Circle = Circle> {
 
       let enemy: T | null = null;
       for (const e of enemies) {
-        if (b.pierced?.has(e)) continue;
+        if (e.hidden || b.pierced.has(e)) continue;
         const t = sweepPointCircle(b.x, b.y, b.dx, b.dy, reach, e.x, e.y, e.radius + b.radius);
         if (t !== null && (enemy === null || t < reach)) {
           enemy = e;
@@ -143,7 +183,8 @@ export class BulletSystem<T extends Circle = Circle> {
       }
       if (enemy) {
         events.push({ type: 'hitEnemy', ...moment(b), enemy });
-        if (!b.pierced) return false;
+        if (b.pierceLeft <= 0) return false;
+        b.pierceLeft--;
         b.pierced.add(enemy);
         continue;
       }
@@ -174,7 +215,8 @@ export class BulletSystem<T extends Circle = Circle> {
     b.bounces++;
     b.damage *= BULLET.bounceDamageFactor;
     b.travelled = 0;
-    b.pierced = null;
+    b.pierceLeft = b.homing = b.pull = 0;
+    b.pierced.clear();
   }
 
   private nearestSurface(b: Bullet, maxDist: number): SweepHit | null {

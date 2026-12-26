@@ -1,6 +1,6 @@
 import { BossBrain, type BossState } from '../boss/BossBrain';
 import type { Dodge } from '../bullets/BulletSystem';
-import { ARENA, BOSS, ENEMIES, ENEMY_AI, RANGED, WAVE_SCALING, type BossTier, type EnemyKind } from '../config/balance';
+import { ARENA, BOSS, ENEMIES, ENEMY_AI, KNOCKBACK_TIME, RANGED, WAVE_SCALING, type BossTier, type EnemyKind } from '../config/balance';
 import {
   isPathClear, pushOut, sweepCircleBounds, sweepCircleRect, sweepPointCircle, type Rect,
 } from '../core/geometry';
@@ -20,6 +20,9 @@ export interface Enemy {
   y: number;
   health: number;
   facing: number;
+  /** Sliding speed left over from being knocked back. */
+  pushX: number;
+  pushY: number;
   spawnLeft: number;
   contactWait: number;
   thinkWait: number;
@@ -100,7 +103,7 @@ export class EnemySystem {
     spawnTime: number, x: number, y: number,
   ): Enemy {
     const enemy: Enemy = {
-      ...who, x, y, health, maxHealth: health, damage, speed, facing: 0,
+      ...who, x, y, health, maxHealth: health, damage, speed, facing: 0, pushX: 0, pushY: 0,
       spawnLeft: spawnTime, contactWait: 0,
       thinkWait: this.random() * ENEMY_AI.thinkTime, goalX: x, goalY: y,
       inPosition: false, shotWait: this.random() * RANGED.cooldown, windup: 0,
@@ -111,6 +114,25 @@ export class EnemySystem {
 
   clear(): void {
     this.enemies.length = this.shots.length = 0;
+  }
+
+  /** Shoves an enemy. Heavy ones move less, and bosses not at all. */
+  knock(e: Enemy, dx: number, dy: number, speed: number): void {
+    if (e.boss || speed <= 0) return;
+    const share = Math.min(1, (ENEMIES.basic.radius / e.radius) ** 2);
+    e.pushX = dx * speed * share;
+    e.pushY = dy * speed * share;
+  }
+
+  /** Drags everything but bosses towards a point. */
+  drag(x: number, y: number, range: number, distance: number): void {
+    for (const e of this.enemies) {
+      const dist = Math.hypot(x - e.x, y - e.y);
+      if (e.boss || dist > range || dist < 1) continue;
+      const move = Math.min(dist, distance);
+      e.x += ((x - e.x) / dist) * move;
+      e.y += ((y - e.y) / dist) * move;
+    }
   }
 
   removeDead(): void {
@@ -135,6 +157,13 @@ export class EnemySystem {
       }
       this.walk(e, player, dt);
       if (e.kind === 'ranged') this.aim(e, player, dt, events);
+    }
+    const slide = Math.exp(-dt / KNOCKBACK_TIME);
+    for (const e of this.enemies) {
+      e.x += e.pushX * dt;
+      e.y += e.pushY * dt;
+      e.pushX *= slide;
+      e.pushY *= slide;
     }
     this.separate(player);
     for (const e of this.enemies) {

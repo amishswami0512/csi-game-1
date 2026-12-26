@@ -11,6 +11,7 @@ interface Ghost { x: number; y: number; angle: number; life: number }
 const BARREL: Record<ShotSound, readonly [number, number]> = {
   pistol: [20, 7], revolver: [23, 8], smg: [20, 9], shotgun: [25, 11], burst: [27, 7],
   rifle: [28, 8], sniper: [36, 6], plasma: [26, 14], minigun: [28, 14],
+  uzi: [18, 10], hornet: [22, 12], crossbow: [28, 6], janus: [24, 8], comet: [30, 13], voidCannon: [30, 18],
 };
 
 export class PlayerView {
@@ -113,6 +114,9 @@ export class PlayerView {
     this.gun.fillStyle(COLOR.gun).fillRoundedRect(6, -width / 2 + 0.5, length - 6, width - 1, 2);
     if (weapon === 'minigun') this.gun.fillStyle(COLOR.outline).fillRect(12, -2.5, length - 12, 1.5).fillRect(12, 1.5, length - 12, 1.5);
     if (weapon === 'plasma') this.gun.fillStyle(COLOR.safe).fillRoundedRect(17, -3, length - 20, 6, 2);
+    if (weapon === 'crossbow') this.gun.lineStyle(4, COLOR.gun).beginPath().arc(12, 0, 15, -1.1, 1.1).strokePath();
+    if (weapon === 'janus') this.gun.fillStyle(COLOR.outline).fillRoundedRect(-length - 2, -5.5, length, 11, 3).fillStyle(COLOR.gun).fillRoundedRect(-length, -3.5, length - 4, 7, 2);
+    if (weapon === 'voidCannon') this.gun.fillStyle(COLOR.boss).fillCircle(length - 5, 0, 6);
     this.muzzle.x = length + 7;
   }
 

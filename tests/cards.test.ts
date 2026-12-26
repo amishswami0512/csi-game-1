@@ -15,15 +15,23 @@ const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 
 describe('rarity', () => {
   it('has the base odds at zero Luck', () => {
-    expect(Object.values(rarityOdds(0)).map((n) => +n.toFixed(6))).toEqual([73.5, 15, 8.5, 2.5, 0.5]);
+    expect(Object.values(rarityOdds(0)).map((n) => +n.toFixed(6))).toEqual([70.5, 15, 8.5, 4.5, 1.5]);
+    expect(Object.values(rarityOdds(0, 'mini')).map((n) => +n.toFixed(6))).toEqual([67.5, 15, 8.5, 6.25, 2.75]);
+    expect(Object.values(rarityOdds(0, 'major')).map((n) => +n.toFixed(6))).toEqual([47.5, 20, 13.5, 11.25, 7.75]);
   });
 
-  it('totals 100% at any Luck, with Legendary at most 3%', () => {
+  it.each([['weapon', 4], ['mini', 8], ['major', 15]] as const)('%s odds total 100%% at any Luck, with Legendary at most %i%%', (table, cap) => {
     for (const luck of [0, 1, 2, 5, 10, 37, 100, 1e4, 1e9]) {
-      const odds = rarityOdds(luck);
+      const odds = rarityOdds(luck, table);
       expect(sum(Object.values(odds))).toBeCloseTo(100, 9);
-      expect(odds.Legendary).toBeLessThanOrEqual(3);
+      expect(odds.Legendary).toBeLessThanOrEqual(cap);
+      expect(Math.min(...Object.values(odds))).toBeGreaterThan(0);
     }
+  });
+
+  it('endless Luck levels off just under each cap', () => {
+    const best = (['weapon', 'mini', 'major'] as const).map((t) => +rarityOdds(1e9, t).Legendary.toFixed(1));
+    expect(best).toEqual([3.6, 6.3, 14.9]);
   });
 
   it('Luck helps, with diminishing returns', () => {
@@ -53,11 +61,11 @@ describe('rarity', () => {
     expect(applyLevelLock('Common', 40)).toBe('Common');
   });
 
-  it('never offers a locked weapon, and offers all nine in the end', () => {
+  it('never offers a locked weapon, and offers every weapon in the end', () => {
     const random = seeded(8);
     const seen = (level: number) => new Set(Array.from({ length: 20000 }, () => rollWeapon(50, level, random).name));
-    expect(seen(7)).toEqual(new Set(['Pistol', 'Revolver', 'SMG', 'Shotgun', 'Burst Rifle']));
-    expect(seen(25).size).toBe(9);
+    expect(seen(7)).toEqual(new Set(['Pistol', 'Revolver', 'SMG', 'Shotgun', 'Burst Rifle', 'Uzi', 'Hornet']));
+    expect(seen(25).size).toBe(WEAPONS.length);
   });
 });
 
@@ -192,12 +200,76 @@ describe('weapons', () => {
     const events: BulletEvent<Circle>[] = [];
     const player = { x: -999, y: 0, radius: 16 };
     // One huge step, so pierce, bounce and return all happen at once and must not mix up their damage.
-    sys.fire(500, 500, 0, { damage: 90, speed: 60000, radius: 5, pierce: true }, 0, player, enemies, events);
+    sys.fire(500, 500, 0, { damage: 90, speed: 60000, radius: 5, pierce: Infinity }, 0, player, enemies, events);
     sys.step(1 / 60, player, enemies, events);
     expect(events.map((e) => [e.type, e.damage])).toEqual([
       ['hitEnemy', 90], ['hitEnemy', 90], ['bounce', 45], ['hitEnemy', 45],
     ]);
     expect(events[3]).toMatchObject({ enemy: enemies[1] });
     expect(sys.bullets).toHaveLength(0);
+  });
+
+  const dps = (w: (typeof WEAPONS)[number]) => w.damage * w.pellets * w.burst * w.shotsPerSecond * (w.rear ? 2 : 1);
+
+  it('the Plasma Rifle beats every Rare and lower gun, and Legendaries beat it', () => {
+    const plasma = weapon('Plasma Rifle');
+    expect(plasma.damage).toBeGreaterThanOrEqual(60);
+    expect([plasma.shotsPerSecond, plasma.pierce]).toEqual([4, 1]);
+    for (const w of WEAPONS) {
+      if (['Common', 'Uncommon', 'Rare'].includes(w.rarity)) expect(dps(w), w.name).toBeLessThan(dps(plasma) * 0.75);
+      if (w.rarity === 'Legendary') expect(dps(w), w.name).toBeGreaterThan(dps(plasma));
+    }
+  });
+
+  const flight = (extra: object, enemies: Circle[], seconds = 1.2) => {
+    const sys = new BulletSystem([], undefined, 1000, 1000);
+    const events: BulletEvent<Circle>[] = [];
+    const player = { x: -999, y: 0, radius: 16 };
+    sys.fire(200, 500, 0, { damage: 10, speed: 600, radius: 5, ...extra }, 0, player, enemies, events);
+    const start = sys.bullets[0]!;
+    for (let i = 0; i < seconds * 120; i++) sys.step(1 / 120, player, enemies, events);
+    return { events, start };
+  };
+
+  it('pierce 1 passes through exactly one enemy', () => {
+    const line = [300, 400, 500].map((x) => ({ x, y: 500, radius: 15 }));
+    expect(flight({ pierce: 1 }, line).events.map((e) => e.type)).toEqual(['hitEnemy', 'hitEnemy']);
+  });
+
+  it('homing bends towards enemies, but never after the bounce', () => {
+    const off = [{ x: 420, y: 560, radius: 15 }];
+    expect(flight({}, off).events[0]?.type).not.toBe('hitEnemy');
+    expect(flight({ homing: 5 }, off).events[0]?.type).toBe('hitEnemy');
+    const { start } = flight({ homing: 5, speed: 900 }, [], 0.95);
+    expect([start.bounces, start.homing, start.pull]).toEqual([1, 0, 0]);
+  });
+
+  it('no weapon outlives 1 s or gains a bounce', () => {
+    for (const w of WEAPONS) {
+      const { events, start } = flight({ ...w, speed: w.bulletSpeed, radius: w.bulletRadius }, []);
+      expect(start.bounces, w.name).toBeLessThanOrEqual(1);
+      expect(start.age, w.name).toBeLessThan(1 + 2 / 120);
+      expect(['break', 'expire'], w.name).toContain(events.at(-1)?.type);
+    }
+  });
+
+  it('Janus fires both ways', () => {
+    const [front, back] = aimPellets(1, weapon('Janus'), () => 0.5);
+    expect(back! - front!).toBeCloseTo(Math.PI);
+  });
+
+  it('knockback and the Void Cannon move zombies, not bosses, and never into a wall', () => {
+    const run = new Run(OBSTACLES, seeded(3));
+    const { foes } = run;
+    const zombie = foes.spawn('basic', 1, 1200, 880);
+    const boss = foes.spawnBoss('mini', 1, 700, 1000);
+    foes.knock(zombie, 0, -1, 5000);
+    foes.knock(boss, 1, 0, 5000);
+    foes.drag(700, 900, 500, 50);
+    expect(boss.y).toBe(1000);
+    for (let i = 0; i < 60; i++) foes.step(1 / 120, run.player, []);
+    expect(boss.x).toBe(700);
+    // The block above ends at y 848: the zombie must have stopped against it.
+    expect(zombie.y).toBeGreaterThanOrEqual(848 + zombie.radius - 0.01);
   });
 });

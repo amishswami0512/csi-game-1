@@ -1,7 +1,7 @@
 import { BulletSystem, type BulletEvent } from '../bullets/BulletSystem';
 import { Observation } from '../abilities/Observation';
 import { applyCard, rollCards, type Card } from '../cards/cards';
-import { BOSS, ENEMIES, LEVEL, PISTOL, PLAYER, WAVES, xpToNext, type BossTier, type WeaponStats } from '../config/balance';
+import { BOSS, BULLET_AI, ENEMIES, LEVEL, PISTOL, PLAYER, WAVES, xpToNext, type BossTier, type WeaponStats } from '../config/balance';
 import type { Rect } from '../core/geometry';
 import { EnemySystem, type Enemy, type EnemyEvent } from '../enemies/EnemySystem';
 import { Player } from '../player/Player';
@@ -74,6 +74,9 @@ export class Run {
     this.stepWave(dt);
     foes.step(dt, player, this.enemyEvents, this.dodge);
     this.bullets.step(dt, player, foes.enemies, this.bulletEvents);
+    for (const b of this.bullets.bullets) {
+      if (b.pull > 0) foes.drag(b.x, b.y, BULLET_AI.pullRange, b.pull * dt);
+    }
     this.fire(dt);
     this.resolveBullets();
     this.resolveEnemies();
@@ -196,7 +199,10 @@ export class Run {
 
   private fire(dt: number): void {
     const { player, weapon } = this;
-    const spec = { damage: weapon.damage, speed: weapon.bulletSpeed, radius: weapon.bulletRadius, pierce: weapon.pierce };
+    const { damage, pierce, knockback, accel, homing, pull, look } = weapon;
+    const spec = {
+      damage, speed: weapon.bulletSpeed, radius: weapon.bulletRadius, pierce, knockback, accel, homing, pull, look,
+    };
     for (let shots = this.gun.update(dt, weapon, player.dexterity); shots > 0; shots--) {
       for (const angle of aimPellets(player.aim, weapon, this.random)) {
         this.bullets.fire(player.x, player.y, angle, spec, PLAYER.muzzle, player, this.foes.enemies, this.bulletEvents);
@@ -217,6 +223,7 @@ export class Run {
         const { enemy } = event;
         this.damageDealt += Math.min(enemy.health, damage);
         enemy.health -= damage;
+        this.foes.knock(enemy, dx, dy, event.knockback);
         const died = enemy.health <= 0;
         if (died) {
           this.kills++;

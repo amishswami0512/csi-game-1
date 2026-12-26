@@ -88,6 +88,46 @@ export const RECIPES: Record<SoundName, Recipe> = {
     s.tone(0, 0.03, 'square', 760 * p, 700, 0.1);
     return 0.07;
   },
+  uzi(s, p) {
+    s.hiss(0, 0.012, 'highpass', 6000 * p, 4800, 0.7, 0.8);
+    s.hiss(0, 0.05, 'bandpass', 2900 * p, 1500, 1.1, 1);
+    s.tone(0, 0.05, 'square', 520 * p, 160, 0.3);
+    return 0.06;
+  },
+  hornet(s, p) {
+    s.tone(0, 0.14, 'sawtooth', 310 * p, 420 * p, 0.35);
+    s.tone(0, 0.14, 'sawtooth', 318 * p, 436 * p, 0.35);
+    s.hiss(0, 0.05, 'bandpass', 2400 * p, 1600, 1.5, 0.7);
+    return 0.15;
+  },
+  crossbow(s, p) {
+    // A string twang and a wooden knock.
+    s.tone(0, 0.3, 'triangle', 196 * p, 150, 0.9);
+    s.tone(0, 0.16, 'sawtooth', 392 * p, 240, 0.25);
+    s.hiss(0, 0.05, 'bandpass', 900 * p, 500, 2, 1);
+    s.hiss(0.02, 0.18, 'bandpass', 3200 * p, 1200, 1.2, 0.35);
+    return 0.32;
+  },
+  janus(s, p) {
+    for (const [at, pitch] of [[0, 1], [0.025, 0.8]] as const) {
+      s.hiss(at, 0.09, 'bandpass', 1700 * p * pitch, 700, 0.8, 0.8);
+      s.tone(at, 0.12, 'triangle', 330 * p * pitch, 65, 0.8);
+    }
+    return 0.16;
+  },
+  comet(s, p) {
+    s.tone(0, 0.45, 'sawtooth', 90 * p, 520 * p, 0.35, 0.05);
+    s.hiss(0, 0.45, 'bandpass', 400 * p, 3200, 1.2, 0.8, 0.08);
+    s.tone(0, 0.2, 'sine', 120 * p, 45, 1);
+    return 0.46;
+  },
+  voidCannon(s, p) {
+    s.tone(0, 0.6, 'sine', 95 * p, 24, 1.3);
+    s.tone(0, 0.5, 'sawtooth', 58 * p, 40, 0.5, 0.03);
+    s.hiss(0, 0.5, 'lowpass', 1600 * p, 90, 1.4, 0.8);
+    s.tone(0.05, 0.5, 'sine', 660 * p, 110, 0.25, 0.05);
+    return 0.62;
+  },
   ricochet(s, p) {
     s.hiss(0, 0.018, 'highpass', 5200, 4600, 0.7, 0.6);
     s.tone(0, 0.045, 'square', 1500 * p, 900, 0.16);
