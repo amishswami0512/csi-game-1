@@ -6,11 +6,12 @@ import { BulletView } from '../bullets/BulletView';
 import { ARENA, CAMERA, FEEL, SIM } from '../config/balance';
 import { COLOR } from '../config/theme';
 import { EnemyView } from '../enemies/EnemyView';
+import type { Enemy } from '../enemies/EnemySystem';
 import { PlayerView } from '../player/PlayerView';
 import { loadBest, saveIfBest } from '../run/results';
 import { Run, type RunEvent } from '../run/Run';
 import { GameOver } from '../ui/GameOver';
-import { Hud } from '../ui/Hud';
+import { BOSS_NAME, Hud } from '../ui/Hud';
 import { LevelUp } from '../ui/LevelUp';
 import { GemView } from '../xp/GemView';
 import { DEPTH } from './depth';
@@ -35,6 +36,8 @@ export class GameScene extends Phaser.Scene {
   private keys!: MoveKeys;
   private cursor!: Phaser.GameObjects.Graphics;
   private pointerSeen = false;
+  /** Real time left in slow motion. */
+  private slowLeft = 0;
   private readonly look = new Phaser.Math.Vector2();
 
   constructor() {
@@ -54,8 +57,8 @@ export class GameScene extends Phaser.Scene {
     this.cursor = this.drawCursor();
 
     this.keys = this.input.keyboard!.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D' }) as MoveKeys;
-    this.input.keyboard!.on('keydown', () => this.sfx.unlock());
-    this.input.on('pointerdown', () => this.sfx.unlock());
+    this.input.keyboard!.on('keydown-R', () => this.run.activateObservation());
+    this.slowLeft = 0;
     this.input.on('pointermove', () => (this.pointerSeen = true));
 
     const { margin } = CAMERA;
@@ -75,7 +78,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   override update(_time: number, deltaMs: number): void {
-    const dt = Math.min(deltaMs / 1000, SIM.maxFrame);
+    const real = Math.min(deltaMs / 1000, SIM.maxFrame);
+    this.slowLeft -= real;
+    const dt = real * (this.slowLeft > 0 ? FEEL.bossDeath.slow : 1);
     const slices = Math.max(1, Math.ceil(dt / SIM.maxStep));
     const { run, keys } = this;
     const moveX = Number(keys.right.isDown) - Number(keys.left.isDown);
@@ -89,7 +94,7 @@ export class GameScene extends Phaser.Scene {
 
     this.updateCamera(dt);
     this.updateAim();
-    this.playerView.update(dt, run.player);
+    this.playerView.update(dt, run.player, run.weapon.sound, run.observation, now);
     this.enemyView.draw(run.foes.enemies, run.foes.shots, now);
     this.bulletView.draw(run.bullets.bullets, now);
     this.gemView.draw(run.gems.gems, now);
@@ -104,7 +109,7 @@ export class GameScene extends Phaser.Scene {
     switch (event.type) {
       case 'fired':
         this.playerView.shoot();
-        sfx.play('shot', 0, 0, this.run.weapon.shotPitch);
+        sfx.play(this.run.weapon.sound);
         break;
       case 'bounce':
       case 'break': {
@@ -118,11 +123,15 @@ export class GameScene extends Phaser.Scene {
       case 'enemyHit':
         enemyView.flash(event.enemy, now);
         effects.burst(event.x, event.y, event.angle, 0.9, FEEL.enemyHitSparks, COLOR[event.enemy.kind]);
-        sfx.play('enemyHit', event.x - player.x, event.y - player.y);
+        sfx.play('enemyHit', event.x - player.x, event.y - player.y, event.enemy.boss ? FEEL.bossHitTone : 1);
         break;
       case 'enemyDied': {
         const { enemy } = event;
         enemyView.remove(enemy);
+        if (enemy.boss) {
+          this.bossDied(enemy);
+          break;
+        }
         effects.burst(enemy.x, enemy.y, event.angle, Math.PI, FEEL.enemyDeathSparks, COLOR[enemy.kind]);
         effects.pop(enemy.x, enemy.y, enemy.radius, COLOR[enemy.kind]);
         sfx.play('enemyDeath', enemy.x - player.x, enemy.y - player.y);
@@ -139,7 +148,37 @@ export class GameScene extends Phaser.Scene {
         effects.burst(event.x, event.y, event.angle, 1.3, FEEL.hitSparks, COLOR.danger);
         effects.damageText(player.x, player.y - player.radius - 14, event.amount);
         this.cameras.main.shake(FEEL.hitShake.duration * 1000, FEEL.hitShake.intensity);
-        sfx.play('hurt');
+        sfx.play(event.own ? 'selfHurt' : 'hurt');
+        break;
+      case 'dodged':
+        this.playerView.dodge(player, event.dx, event.dy);
+        sfx.play('dodge');
+        break;
+      case 'observationOn':
+        effects.pop(player.x, player.y, FEEL.aura.radius * 1.6, COLOR.safe);
+        sfx.play('observationOn');
+        break;
+      case 'observationOff':
+        effects.pop(player.x, player.y, FEEL.aura.radius, COLOR.safe);
+        sfx.play('observationOff');
+        break;
+      case 'observationReady':
+        sfx.play('observationReady');
+        break;
+      case 'bossSpawned':
+        hud.banner(BOSS_NAME[event.tier], event.tier === 'major' ? 'Major boss' : 'Mini-boss', true);
+        sfx.play('bossIntro');
+        break;
+      case 'bossCrash':
+        this.cameras.main.shake(FEEL.chargeShake.duration * 1000, FEEL.chargeShake.intensity);
+        effects.burst(event.enemy.x, event.enemy.y, 0, Math.PI, FEEL.enemyDeathSparks, COLOR.wallTop);
+        sfx.play('bossCrash');
+        break;
+      case 'bossWarn':
+      case 'bossCharge':
+      case 'bossRing':
+      case 'bossSummon':
+        sfx.play(event.type);
         break;
       case 'gem':
         effects.burst(player.x, player.y, 0, Math.PI, FEEL.gemPop, COLOR.gem);
@@ -161,6 +200,17 @@ export class GameScene extends Phaser.Scene {
         this.die();
         break;
     }
+  }
+
+  /** Slow motion, a hard shake and three rings of debris. */
+  private bossDied({ x, y, radius }: Enemy): void {
+    const { slowTime, sparks, shake } = FEEL.bossDeath;
+    this.slowLeft = slowTime;
+    this.cameras.main.shake(shake.duration * 1000, shake.intensity);
+    this.effects.burst(x, y, 0, Math.PI, sparks, COLOR.boss);
+    this.effects.burst(x, y, 0, Math.PI, sparks, COLOR.bossTrim);
+    for (const scale of [1, 1.8, 2.8]) this.effects.pop(x, y, radius * scale, COLOR.bossTrim);
+    this.sfx.play('bossDeath');
   }
 
   private offerCards(): void {

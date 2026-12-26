@@ -1,10 +1,11 @@
 import { BulletSystem, type BulletEvent } from '../bullets/BulletSystem';
+import { Observation } from '../abilities/Observation';
 import { applyCard, rollCards, type Card } from '../cards/cards';
-import { ENEMIES, LEVEL, PISTOL, PLAYER, WAVES, xpToNext, type WeaponStats } from '../config/balance';
+import { BOSS, ENEMIES, LEVEL, PISTOL, PLAYER, WAVES, xpToNext, type BossTier, type WeaponStats } from '../config/balance';
 import type { Rect } from '../core/geometry';
 import { EnemySystem, type Enemy, type EnemyEvent } from '../enemies/EnemySystem';
 import { Player } from '../player/Player';
-import { pickKind, pickSpawn, WaveSystem } from '../waves/WaveSystem';
+import { bossFor, pickKind, pickSpawn, WaveSystem } from '../waves/WaveSystem';
 import { aimPellets, Gun } from '../weapons/Gun';
 import { GemSystem } from '../xp/GemSystem';
 import { scoreOf, type RunResult } from './results';
@@ -12,7 +13,11 @@ import { scoreOf, type RunResult } from './results';
 export type RunEvent =
   | { type: 'fired' | 'playerDied' }
   | { type: 'bounce' | 'break'; x: number; y: number; nx: number; ny: number }
-  | { type: 'playerHurt'; x: number; y: number; angle: number; amount: number }
+  | { type: 'playerHurt'; x: number; y: number; angle: number; amount: number; own: boolean }
+  | { type: 'dodged'; dx: number; dy: number }
+  | { type: 'observationOn' | 'observationOff' | 'observationReady' }
+  | { type: 'bossSpawned'; enemy: Enemy; tier: BossTier }
+  | { type: 'bossWarn' | 'bossCharge' | 'bossRing' | 'bossSummon' | 'bossCrash'; enemy: Enemy }
   | { type: 'enemyHit' | 'enemyDied'; enemy: Enemy; x: number; y: number; angle: number }
   | { type: 'enemyShot' | 'enemyShotBroke'; x: number; y: number }
   | { type: 'gem'; value: number }
@@ -28,6 +33,7 @@ export class Run {
   /** Emptied by whoever reads it. */
   readonly events: RunEvent[] = [];
   readonly gems = new GemSystem();
+  readonly observation = new Observation();
   weapon: WeaponStats = PISTOL;
   level = 1;
   xp = 0;
@@ -43,7 +49,7 @@ export class Run {
 
   constructor(private readonly obstacles: readonly Rect[], private readonly random: () => number = Math.random) {
     this.player = new Player(obstacles);
-    this.bullets = new BulletSystem<Enemy>(obstacles);
+    this.bullets = new BulletSystem<Enemy>(obstacles, this.dodge);
     this.foes = new EnemySystem(obstacles, random);
   }
 
@@ -61,8 +67,9 @@ export class Run {
     this.time += dt;
     const { player, foes } = this;
     player.step(dt, moveX, moveY);
+    if (this.observation.update(dt, player.dodgeCharges)) this.events.push({ type: 'observationReady' });
     this.stepWave(dt);
-    foes.step(dt, player, this.enemyEvents);
+    foes.step(dt, player, this.enemyEvents, this.dodge);
     this.bullets.step(dt, player, foes.enemies, this.bulletEvents);
     this.fire(dt);
     this.resolveBullets();
@@ -75,6 +82,25 @@ export class Run {
     }
     this.checkLevel();
   }
+
+  /** The R key. Does nothing while it is already active or cooling down. */
+  activateObservation(): void {
+    if (this.over || this.choice) return;
+    if (this.observation.activate(this.player.dodgeCharges)) this.events.push({ type: 'observationOn' });
+  }
+
+  spawnBoss(tier: BossTier): void {
+    const at = pickSpawn(this.player, BOSS.tiers[tier].radius, this.obstacles, this.random);
+    const enemy = this.foes.spawnBoss(tier, Math.max(1, this.waves.wave), at.x, at.y);
+    this.events.push({ type: 'bossSpawned', enemy, tier });
+  }
+
+  private readonly dodge = (dx: number, dy: number): boolean => {
+    if (!this.observation.tryDodge(this.player.dodgeCooldown)) return false;
+    this.events.push({ type: 'dodged', dx, dy });
+    if (!this.observation.active) this.events.push({ type: 'observationOff' });
+    return true;
+  };
 
   /** Takes one of the offered cards and carries on, or offers more if there is XP for another level. */
   pick(index: number): void {
@@ -128,7 +154,11 @@ export class Run {
   private stepWave(dt: number): void {
     const { waves, player } = this;
     const tick = waves.update(dt, this.foes.enemies.length);
-    if (tick.started) this.events.push({ type: 'waveStarted', wave: waves.wave });
+    if (tick.started) {
+      this.events.push({ type: 'waveStarted', wave: waves.wave });
+      const boss = bossFor(waves.wave);
+      if (boss) this.spawnBoss(boss);
+    }
     for (let i = 0; i < tick.spawns; i++) {
       const kind = pickKind(waves.wave, this.random);
       const at = pickSpawn(player, ENEMIES[kind].radius, this.obstacles, this.random);
@@ -158,7 +188,7 @@ export class Run {
         const { type, nx, ny } = event;
         this.events.push({ type, nx, ny, x: x - nx * radius, y: y - ny * radius });
       } else if (event.type === 'hitPlayer') {
-        this.hurtPlayer(damage, x, y, Math.atan2(-dy, -dx));
+        this.hurtPlayer(damage, x, y, Math.atan2(-dy, -dx), true);
       } else if (event.type === 'hitEnemy' && event.enemy.health > 0) {
         const { enemy } = event;
         this.damageDealt += Math.min(enemy.health, damage);
@@ -166,12 +196,27 @@ export class Run {
         const died = enemy.health <= 0;
         if (died) {
           this.kills++;
-          this.gems.drop(enemy.x, enemy.y, ENEMIES[enemy.kind].xp);
+          this.dropLoot(enemy);
         }
         this.events.push({ type: died ? 'enemyDied' : 'enemyHit', enemy, x, y, angle: Math.atan2(dy, dx) });
       }
     }
     this.bulletEvents.length = 0;
+  }
+
+  private dropLoot(enemy: Enemy): void {
+    if (!enemy.boss) {
+      this.gems.drop(enemy.x, enemy.y, enemy.xp);
+      return;
+    }
+    // The fight is won: nothing already in the air may spoil it.
+    this.foes.shots.length = 0;
+    for (let i = 0; i < BOSS.gems; i++) {
+      const angle = (i / BOSS.gems) * Math.PI * 2;
+      const x = enemy.x + Math.cos(angle) * BOSS.gemScatter;
+      const y = enemy.y + Math.sin(angle) * BOSS.gemScatter;
+      this.gems.drop(x, y, enemy.xp / BOSS.gems);
+    }
   }
 
   private resolveEnemies(): void {
@@ -182,7 +227,9 @@ export class Run {
         // A bullet may have killed it in this same instant.
         if (enemy.health <= 0) continue;
         const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
-        this.hurtPlayer(enemy.damage, player.x - Math.cos(angle) * player.radius, player.y - Math.sin(angle) * player.radius, angle);
+        this.hurtPlayer(event.damage, player.x - Math.cos(angle) * player.radius, player.y - Math.sin(angle) * player.radius, angle);
+      } else if ('enemy' in event) {
+        this.events.push(event);
       } else {
         const { x, y, dx, dy, damage } = event.shot;
         if (event.type === 'shotHit') this.hurtPlayer(damage, x, y, Math.atan2(-dy, -dx));
@@ -192,11 +239,11 @@ export class Run {
     this.enemyEvents.length = 0;
   }
 
-  private hurtPlayer(raw: number, x: number, y: number, angle: number): void {
+  private hurtPlayer(raw: number, x: number, y: number, angle: number, own = false): void {
     if (this.over) return;
     const amount = this.player.takeDamage(raw);
     this.damageTaken += amount;
-    this.events.push({ type: 'playerHurt', x, y, angle, amount });
+    this.events.push({ type: 'playerHurt', x, y, angle, amount, own });
     if (this.over) this.events.push({ type: 'playerDied' });
   }
 }

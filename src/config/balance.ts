@@ -64,6 +64,9 @@ export const LUCK_HALF = 10;
 /** Highest chance of a Legendary, in percent. The excess goes to Common. */
 export const LEGENDARY_CAP = 3;
 
+export type ShotSound =
+  | 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'burst' | 'rifle' | 'sniper' | 'plasma' | 'minigun';
+
 export interface WeaponStats {
   readonly name: string;
   readonly rarity: Rarity;
@@ -84,7 +87,7 @@ export interface WeaponStats {
   readonly pierce: boolean;
   /** Seconds to reach full fire rate after picking it up. */
   readonly spinUp: number;
-  readonly shotPitch: number;
+  readonly sound: ShotSound;
 }
 
 const weapon = (
@@ -92,21 +95,21 @@ const weapon = (
   note: string, extra: Partial<WeaponStats> = {},
 ): WeaponStats => ({
   name, rarity, damage, shotsPerSecond, bulletSpeed, note,
-  bulletRadius: 5, pellets: 1, burst: 1, spread: 0, pierce: false, spinUp: 0, shotPitch: 1, ...extra,
+  bulletRadius: 5, pellets: 1, burst: 1, spread: 0, pierce: false, spinUp: 0, sound: 'pistol', ...extra,
 });
 
 export const PISTOL = weapon('Pistol', 'Common', 20, 3, 600, 'Steady and simple');
 
 export const WEAPONS: readonly WeaponStats[] = [
   PISTOL,
-  weapon('Revolver', 'Common', 35, 1.8, 700, 'Heavy and accurate', { bulletRadius: 6, shotPitch: 0.75 }),
-  weapon('SMG', 'Common', 9, 8, 600, 'Fast with a slight spread', { bulletRadius: 4, spread: 0.14, shotPitch: 1.4 }),
-  weapon('Shotgun', 'Uncommon', 12, 1.2, 550, '6 pellets in a wide cone', { bulletRadius: 4, pellets: 6, spread: 0.6, shotPitch: 0.62 }),
-  weapon('Burst Rifle', 'Uncommon', 18, 1.8, 700, 'Tight bursts of 3', { bulletRadius: 4.5, burst: 3, spread: 0.03, shotPitch: 1.15 }),
-  weapon('Assault Rifle', 'Rare', 22, 6, 750, 'Good at everything', { spread: 0.05, shotPitch: 1.05 }),
-  weapon('Sniper', 'Rare', 90, 0.9, 1100, 'Pierces enemies until it bounces', { pierce: true, shotPitch: 0.5 }),
-  weapon('Plasma Rifle', 'Epic', 45, 4, 650, 'Large bullets', { bulletRadius: 11, shotPitch: 0.85 }),
-  weapon('Minigun', 'Legendary', 16, 16, 750, 'Spins up, wide spread', { bulletRadius: 4, spread: 0.32, spinUp: 1.5, shotPitch: 1.25 }),
+  weapon('Revolver', 'Common', 35, 1.8, 700, 'Heavy and accurate', { bulletRadius: 6, sound: 'revolver' }),
+  weapon('SMG', 'Common', 9, 8, 600, 'Fast with a slight spread', { bulletRadius: 4, spread: 0.14, sound: 'smg' }),
+  weapon('Shotgun', 'Uncommon', 12, 1.2, 550, '6 pellets in a wide cone', { bulletRadius: 4, pellets: 6, spread: 0.6, sound: 'shotgun' }),
+  weapon('Burst Rifle', 'Uncommon', 18, 1.8, 700, 'Tight bursts of 3', { bulletRadius: 4.5, burst: 3, spread: 0.03, sound: 'burst' }),
+  weapon('Assault Rifle', 'Rare', 22, 6, 750, 'Good at everything', { spread: 0.05, sound: 'rifle' }),
+  weapon('Sniper', 'Rare', 90, 0.9, 1100, 'Pierces enemies until it bounces', { pierce: true, sound: 'sniper' }),
+  weapon('Plasma Rifle', 'Epic', 45, 4, 650, 'Large bullets', { bulletRadius: 11, sound: 'plasma' }),
+  weapon('Minigun', 'Legendary', 16, 16, 750, 'Spins up, wide spread', { bulletRadius: 4, spread: 0.32, spinUp: 1.5, sound: 'minigun' }),
 ];
 
 export const GUN = {
@@ -201,6 +204,41 @@ export const RANGED = {
   shotLifetime: 4,
 } as const;
 
+export interface BossStats {
+  readonly radius: number;
+  readonly healthFactor: number;
+  readonly speed: number;
+  /** Time between attacks. */
+  readonly gap: number;
+  /** Multiplies every warning time. Lower is faster. */
+  readonly windupFactor: number;
+  readonly volleys: number;
+  readonly summonCount: number;
+  /** Summons per fight. Limited so a boss cannot be kept alive to farm kills. */
+  readonly maxSummons: number;
+  readonly xp: number;
+}
+
+export type BossTier = 'mini' | 'major';
+
+export const BOSS = {
+  miniEvery: 3,
+  majorEvery: 10,
+  health: 600,
+  contactDamage: 20,
+  introTime: 1.8,
+  gems: 10,
+  gemScatter: 40,
+  tiers: {
+    mini: { radius: 38, healthFactor: 1, speed: 70, gap: 2.2, windupFactor: 1, volleys: 1, summonCount: 4, maxSummons: 3, xp: 100 },
+    major: { radius: 46, healthFactor: 3, speed: 80, gap: 1.4, windupFactor: 0.75, volleys: 2, summonCount: 6, maxSummons: 5, xp: 300 },
+  } satisfies Record<BossTier, BossStats>,
+  /** The charge stops turning for the last `lock` seconds of its warning, so it can be sidestepped. */
+  charge: { windup: 0.95, lock: 0.35, speed: 640, time: 0.9, damage: 30, stun: 0.9 },
+  ring: { windup: 0.85, count: 12, speed: 210, damage: 12, volleyGap: 0.4 },
+  summon: { windup: 1, distance: 120, playerGap: 130 },
+} as const;
+
 export const SCORE = { perKill: 10, perWave: 250 } as const;
 
 export const CAMERA = {
@@ -243,19 +281,38 @@ export const FEEL = {
   /** Cards ignore input for this long, so a stray click cannot pick one. */
   cardGuard: 0.3,
   gemPop: 6,
+  dodge: { slide: 26, time: 0.22, ghosts: 3, ghostTime: 0.32 },
+  aura: { radius: 30, spin: 1.6 },
+  bossHitTone: 0.6,
+  bossDeath: { slow: 0.22, slowTime: 0.9, sparks: 70, shake: { duration: 0.5, intensity: 0.012 } },
+  chargeShake: { duration: 0.18, intensity: 0.007 },
 } as const;
 
+/** gap: shortest time between two plays. key: always heard, even when the voice limit is reached. */
+const sound = (volume: number, gap = 0.03, key = false) => ({ volume, gap, key });
+
 export const AUDIO = {
-  master: 0.55,
-  /** Most sounds allowed to overlap. Extra ones are dropped. */
-  maxVoices: 20,
+  master: 0.7,
+  /** Most sounds allowed to overlap. */
+  maxVoices: 22,
   /** Random pitch change either way, as a fraction. */
-  pitchJitter: 0.07,
+  pitchJitter: 0.06,
   /** Distance at which a sound in the world has faded to nothing. */
   hearing: 900,
-  /** Shortest time between two plays of the same sound. */
-  minGap: 0.025,
-  volume: { shot: 0.42, ricochet: 0.4, hurt: 0.75, fizzle: 0.14,
-    enemyHit: 0.24, enemyDeath: 0.42, enemyShot: 0.3, waveStart: 0.4, waveClear: 0.4, gameOver: 0.6,
-    gem: 0.16, levelUp: 0.45, card: 0.4 },
+  reverb: { time: 0.7, level: 0.16 },
+  sounds: {
+    pistol: sound(0.42), revolver: sound(0.55), smg: sound(0.27), shotgun: sound(0.5), burst: sound(0.36),
+    rifle: sound(0.36), sniper: sound(0.52), plasma: sound(0.42), minigun: sound(0.24),
+    ricochet: sound(0.34, 0.035), fizzle: sound(0.12, 0.04),
+    enemyHit: sound(0.24, 0.035), enemyDeath: sound(0.42, 0.04), enemyShot: sound(0.3, 0.05),
+    hurt: sound(0.7, 0.05, true), selfHurt: sound(0.75, 0.05, true),
+    gem: sound(0.16, 0.04), levelUp: sound(0.45, 0, true), card: sound(0.4, 0, true),
+    observationOn: sound(0.5, 0, true), dodge: sound(0.5, 0.02, true), observationOff: sound(0.35, 0, true),
+    observationReady: sound(0.3, 0, true),
+    bossIntro: sound(0.62, 0, true), bossWarn: sound(0.45, 0, true), bossCharge: sound(0.6, 0, true),
+    bossRing: sound(0.55, 0, true), bossSummon: sound(1, 0, true), bossCrash: sound(0.6, 0, true),
+    bossDeath: sound(0.55, 0, true),
+    waveStart: sound(0.4, 0, true), waveClear: sound(0.4, 0, true), gameOver: sound(0.6, 0, true),
+    uiHover: sound(0.12, 0.03), uiClick: sound(0.35, 0, true),
+  },
 } as const;

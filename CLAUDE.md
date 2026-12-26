@@ -2,7 +2,7 @@
 
 Full spec: `ricochet-survivors-prompt.md`. Build one phase at a time, commit, then wait for the user.
 
-**Current phase: 3 done (XP, cards, attributes, weapons, Luck, level locks). Next: phase 4 (Observation and the boss).**
+**Current phase: 4 done (Observation and the boss). Next: phase 5 (menus, audio, polish, performance, debug mode).**
 
 ## Commands
 - `npm run dev`: play at http://localhost:5173
@@ -20,9 +20,9 @@ Full spec: `ricochet-survivors-prompt.md`. Build one phase at a time, commit, th
 - `src/enemies/`: `EnemySystem.ts` (movement, contact, shots), `FlowField.ts` (pathing), `EnemyView.ts`.
 - `src/waves/WaveSystem.ts`: wave timing, enemy choice, spawn spots.
 - `src/ui/`: DOM overlay (`Hud.ts`, `LevelUp.ts`, `GameOver.ts`, `ui.css`).
-- `src/audio/Sfx.ts`: code-generated sounds. List new ones in CREDITS.md.
+- `src/abilities/Observation.ts`: dodge charges and cooldown. `src/boss/BossBrain.ts`: boss attacks.
+- `src/audio/`: `sounds.ts` (one recipe per sound), `Synth.ts` (building blocks), `Sfx.ts` (engine, limits).
 - `src/scenes/`: `GameScene.ts` (input, draws the run, plays its events), `Effects.ts`, `depth.ts` (draw order).
-- Later phases add `abilities/`.
 
 ## Conventions
 - Systems are pure TypeScript with no Phaser import, so they can be tested. `*View` classes draw.

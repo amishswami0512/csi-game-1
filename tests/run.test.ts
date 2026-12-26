@@ -60,5 +60,8 @@ it('plays 12 waves without a stuck wave', () => {
     if (waveTime > 240) throw new Error(`wave ${wave} stuck with ${run.enemiesLeft} left`);
   }
   expect(run.level).toBeGreaterThan(8);
-  expect(run.kills).toBe(Array.from({ length: 12 }, (_, i) => 12 + 4 * i).reduce((a, b) => a + b));
+  // Bosses come on waves 3, 6, 9, 10 (major) and 12, and may summon up to 12 or 30 zombies each.
+  const regular = Array.from({ length: 12 }, (_, i) => 12 + 4 * i).reduce((a, b) => a + b);
+  expect(run.kills).toBeGreaterThanOrEqual(regular + 5);
+  expect(run.kills).toBeLessThanOrEqual(regular + 5 + 4 * 12 + 30);
 }, 60000);

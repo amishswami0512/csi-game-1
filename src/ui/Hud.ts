@@ -1,10 +1,12 @@
-import { FEEL, xpToNext } from '../config/balance';
+import { FEEL, xpToNext, type BossTier } from '../config/balance';
 import { RARITY_COLOR } from '../config/theme';
+import type { Enemy } from '../enemies/EnemySystem';
 import type { Run } from '../run/Run';
 import { el, uiRoot } from './dom';
-import { percent, short } from './format';
+import { percent, seconds, short } from './format';
 
 const LOW_HEALTH = 0.3;
+export const BOSS_NAME: Record<BossTier, string> = { mini: 'The Warden', major: 'The Crowned Warden' };
 
 export class Hud {
   private readonly root = el('div', 'hud', uiRoot());
@@ -21,10 +23,25 @@ export class Hud {
   private readonly corner = el('div', 'hud-corner', this.root);
   private readonly weapon = el('div', 'hud-weapon', this.corner);
   private readonly attributes = el('div', 'hud-attributes', this.corner);
+  private readonly ability = el('div', 'ability', this.root);
+  private readonly abilityKey = el('span', 'ability-key', this.ability, 'R');
+  private readonly abilityState = el('span', 'ability-state', this.ability);
+  private readonly pips = el('span', 'pips', this.ability);
+  private readonly boss = el('div', 'boss-bar', this.root);
+  private readonly bossName = el('div', '', this.boss);
+  private readonly bossFill = el('div', 'boss-fill', el('div', 'boss-track', this.boss));
+  private lastAbility = '';
+  private lastBoss = '';
   private readonly bannerBox = el('div', 'banner', this.root);
   private last = '';
 
+  constructor() {
+    this.abilityState.before(el('span', 'ability-name', this.ability, 'Observation'));
+  }
+
   update(run: Run): void {
+    this.updateAbility(run);
+    this.updateBoss(run.foes.enemies.find((e) => e.boss));
     const { player: p, weapon } = run;
     const health = Math.ceil(p.health);
     const state = [
@@ -58,7 +75,38 @@ export class Hud {
     }
   }
 
-  banner(title: string, detail = ''): void {
+  private updateAbility(run: Run): void {
+    const { state, charges, cooldownLeft } = run.observation;
+    const max = run.player.dodgeCharges;
+    const text = state === 'cooldown' ? seconds(cooldownLeft) : state === 'active' ? 'Active' : 'Ready';
+    const key = [text, charges, max].join();
+    if (key === this.lastAbility) return;
+    this.lastAbility = key;
+    this.ability.dataset.state = state;
+    this.abilityState.textContent = text;
+    const total = Math.max(max, charges);
+    if (this.pips.childElementCount !== total) {
+      this.pips.replaceChildren();
+      for (let i = 0; i < total; i++) el('i', '', this.pips);
+    }
+    [...this.pips.children].forEach((pip, i) => pip.classList.toggle('on', i < charges));
+    const { dodgeCooldown } = run.player;
+    const ready = state === 'cooldown' ? 1 - cooldownLeft / dodgeCooldown : 1;
+    this.abilityKey.style.setProperty('--fill', `${Math.max(0, ready) * 100}%`);
+  }
+
+  private updateBoss(boss: Enemy | undefined): void {
+    const key = boss ? `${boss.boss!.tier},${Math.ceil(boss.health)}` : '';
+    if (key === this.lastBoss) return;
+    this.lastBoss = key;
+    this.boss.classList.toggle('show', Boolean(boss));
+    if (!boss) return;
+    this.bossName.textContent = BOSS_NAME[boss.boss!.tier];
+    this.bossFill.style.transform = `scaleX(${boss.health / boss.maxHealth})`;
+  }
+
+  banner(title: string, detail = '', boss = false): void {
+    this.bannerBox.classList.toggle('boss', boss);
     this.bannerBox.textContent = title;
     if (detail) el('small', '', this.bannerBox, detail);
     this.bannerBox.style.setProperty('--time', `${FEEL.bannerTime}s`);

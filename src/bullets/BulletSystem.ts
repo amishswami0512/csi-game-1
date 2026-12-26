@@ -16,6 +16,8 @@ export interface Bullet {
   travelled: number;
   /** Enemies already passed through, or null if this bullet does not pierce. */
   pierced: Set<Circle> | null;
+  /** The player has already dodged this bullet, so it can no longer hit them. */
+  dodged: boolean;
 }
 
 export interface Circle {
@@ -49,6 +51,11 @@ export interface ShotSpec {
   pierce?: boolean;
 }
 
+/** Asked at the moment of impact. Returning true means the player slipped past it. */
+export type Dodge = (dx: number, dy: number) => boolean;
+
+const neverDodge: Dodge = () => false;
+
 /** A bullet can hurt the player only once it has bounced. */
 export const isArmed = (b: Bullet): boolean => b.bounces > 0;
 
@@ -58,6 +65,7 @@ export class BulletSystem<T extends Circle = Circle> {
 
   constructor(
     private readonly obstacles: readonly Rect[],
+    private readonly dodge: Dodge = neverDodge,
     private readonly width: number = ARENA.width,
     private readonly height: number = ARENA.height,
   ) {}
@@ -73,7 +81,7 @@ export class BulletSystem<T extends Circle = Circle> {
     const bullet: Bullet = {
       x, y, dx: Math.cos(angle), dy: Math.sin(angle),
       speed: spec.speed, radius: spec.radius, damage: spec.damage,
-      age: 0, bounces: 0, travelled: 0, pierced: spec.pierce ? new Set() : null,
+      age: 0, bounces: 0, travelled: 0, pierced: spec.pierce ? new Set() : null, dodged: false,
     };
     if (this.travel(bullet, muzzle, player, enemies, events)) this.bullets.push(bullet);
   }
@@ -112,7 +120,7 @@ export class BulletSystem<T extends Circle = Circle> {
         }
       }
       let hitPlayer = false;
-      if (isArmed(b)) {
+      if (isArmed(b) && !b.dodged) {
         const t = sweepPointCircle(b.x, b.y, b.dx, b.dy, reach, player.x, player.y, player.radius + b.radius);
         if (t !== null && (enemy === null || t < reach)) {
           hitPlayer = true;
@@ -126,6 +134,10 @@ export class BulletSystem<T extends Circle = Circle> {
       left -= reach;
 
       if (hitPlayer) {
+        if (this.dodge(b.dx, b.dy)) {
+          b.dodged = true;
+          continue;
+        }
         events.push({ type: 'hitPlayer', ...moment(b) });
         return false;
       }

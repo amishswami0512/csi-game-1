@@ -1,4 +1,6 @@
-import { ARENA, ENEMIES, ENEMY_AI, RANGED, WAVE_SCALING, type EnemyKind } from '../config/balance';
+import { BossBrain, type BossState } from '../boss/BossBrain';
+import type { Dodge } from '../bullets/BulletSystem';
+import { ARENA, BOSS, ENEMIES, ENEMY_AI, RANGED, WAVE_SCALING, type BossTier, type EnemyKind } from '../config/balance';
 import {
   isPathClear, pushOut, sweepCircleBounds, sweepCircleRect, sweepPointCircle, type Rect,
 } from '../core/geometry';
@@ -6,7 +8,10 @@ import type { Player } from '../player/Player';
 import { FlowField } from './FlowField';
 
 export interface Enemy {
-  readonly kind: EnemyKind;
+  readonly kind: EnemyKind | 'boss';
+  readonly xp: number;
+  /** Set only for bosses. */
+  readonly boss: BossState | null;
   readonly radius: number;
   readonly maxHealth: number;
   readonly speed: number;
@@ -32,19 +37,23 @@ export interface EnemyShot {
   y: number;
   dx: number;
   dy: number;
+  speed: number;
   damage: number;
   age: number;
+  dodged: boolean;
 }
 
 export type EnemyEvent =
-  | { type: 'contact'; enemy: Enemy }
+  | { type: 'contact'; enemy: Enemy; damage: number }
+  | { type: 'bossWarn' | 'bossCharge' | 'bossRing' | 'bossSummon' | 'bossCrash'; enemy: Enemy }
   | { type: 'shotFired' | 'shotHit' | 'shotBroke'; shot: EnemyShot };
 
 /** Wall checks use a slightly smaller body, so brushing along a wall does not count as blocked. */
 const SKIN = 0.5;
 
-export function scaleForWave(kind: EnemyKind, wave: number): { health: number; damage: number; speed: number } {
-  const base = ENEMIES[kind];
+interface Scaled { health: number; damage: number; speed: number }
+
+export function scaleForWave(base: Scaled, wave: number): Scaled {
   const n = wave - 1;
   return {
     health: base.health * (1 + WAVE_SCALING.health * n),
@@ -58,17 +67,41 @@ export class EnemySystem {
   readonly enemies: Enemy[] = [];
   readonly shots: EnemyShot[] = [];
   private readonly flow: FlowField;
+  /** Bosses are wide, so they path with more room around walls. */
+  private readonly bossFlow: FlowField;
+  private readonly brain: BossBrain;
 
   constructor(private readonly obstacles: readonly Rect[], private readonly random: () => number = Math.random) {
     this.flow = new FlowField(obstacles, ARENA.width, ARENA.height);
+    this.bossFlow = new FlowField(obstacles, ARENA.width, ARENA.height, BOSS.tiers.major.radius);
+    this.brain = new BossBrain(this, obstacles, random);
   }
 
   spawn(kind: EnemyKind, wave: number, x: number, y: number): Enemy {
-    const { health, damage, speed } = scaleForWave(kind, wave);
+    const { radius, xp } = ENEMIES[kind];
+    return this.add({ kind, xp, radius, boss: null }, scaleForWave(ENEMIES[kind], wave), ENEMY_AI.spawnTime, x, y);
+  }
+
+  spawnBoss(tier: BossTier, wave: number, x: number, y: number): Enemy {
+    const { radius, xp, healthFactor, speed } = BOSS.tiers[tier];
+    const base = { health: BOSS.health * healthFactor, damage: BOSS.contactDamage, speed };
+    const boss = this.brain.create(tier, wave);
+    return this.add({ kind: 'boss', xp, radius, boss }, scaleForWave(base, wave), BOSS.introTime, x, y);
+  }
+
+  fireShot(x: number, y: number, angle: number, damage: number, speed: number): EnemyShot {
+    const shot = { x, y, dx: Math.cos(angle), dy: Math.sin(angle), damage, speed, age: 0, dodged: false };
+    this.shots.push(shot);
+    return shot;
+  }
+
+  private add(
+    who: Pick<Enemy, 'kind' | 'xp' | 'radius' | 'boss'>, { health, damage, speed }: Scaled,
+    spawnTime: number, x: number, y: number,
+  ): Enemy {
     const enemy: Enemy = {
-      kind, x, y, health, maxHealth: health, damage, speed,
-      radius: ENEMIES[kind].radius, facing: 0,
-      spawnLeft: ENEMY_AI.spawnTime, contactWait: 0,
+      ...who, x, y, health, maxHealth: health, damage, speed, facing: 0,
+      spawnLeft: spawnTime, contactWait: 0,
       thinkWait: this.random() * ENEMY_AI.thinkTime, goalX: x, goalY: y,
       inPosition: false, shotWait: this.random() * RANGED.cooldown, windup: 0,
     };
@@ -82,16 +115,21 @@ export class EnemySystem {
     this.enemies.length = kept;
   }
 
-  step(dt: number, player: Player, events: EnemyEvent[]): void {
+  step(dt: number, player: Player, events: EnemyEvent[], dodge: Dodge = () => false): void {
     this.flow.update(player.x, player.y);
-    for (const e of this.enemies) {
+    if (this.enemies.some((e) => e.boss)) this.bossFlow.update(player.x, player.y);
+    // A boss may summon while this loop runs, so only the enemies already here take a turn.
+    for (const e of [...this.enemies]) {
       if (e.spawnLeft > 0) {
         e.spawnLeft -= dt;
         e.facing = Math.atan2(player.y - e.y, player.x - e.x);
         continue;
       }
-      this.think(e, player, dt);
-      this.move(e, dt);
+      if (e.boss) {
+        this.brain.step(e, e.boss, player, dt, events);
+        continue;
+      }
+      this.walk(e, player, dt);
       if (e.kind === 'ranged') this.aim(e, player, dt, events);
     }
     this.separate(player);
@@ -101,10 +139,16 @@ export class EnemySystem {
       const reach = e.radius + player.radius + ENEMY_AI.contactReach;
       if (e.kind !== 'ranged' && Math.hypot(player.x - e.x, player.y - e.y) <= reach) {
         e.contactWait = ENEMY_AI.contactCooldown;
-        events.push({ type: 'contact', enemy: e });
+        const charging = e.boss?.phase === 'charging';
+        events.push({ type: 'contact', enemy: e, damage: charging ? e.boss!.chargeDamage : e.damage });
       }
     }
-    this.stepShots(dt, player, events);
+    this.stepShots(dt, player, events, dodge);
+  }
+
+  walk(e: Enemy, player: Player, dt: number): void {
+    this.think(e, player, dt);
+    this.move(e, dt);
   }
 
   /** Picks where to walk: straight at the player if possible, otherwise the furthest visible path cell. */
@@ -120,7 +164,7 @@ export class EnemySystem {
       e.inPosition = e.kind === 'ranged' && Math.hypot(player.x - e.x, player.y - e.y) <= RANGED.range;
       return;
     }
-    const path = this.flow.path(e.x, e.y, ENEMY_AI.pathLookahead);
+    const path = (e.boss ? this.bossFlow : this.flow).path(e.x, e.y, ENEMY_AI.pathLookahead);
     let goal = path[0] ?? player;
     for (const p of path) {
       if (!isPathClear(e.x, e.y, p.x, p.y, r, this.obstacles)) break;
@@ -155,9 +199,7 @@ export class EnemySystem {
       if (e.windup > 0) return;
       e.windup = 0;
       e.shotWait = RANGED.cooldown;
-      const shot: EnemyShot = { x: e.x, y: e.y, dx: Math.cos(angle), dy: Math.sin(angle), damage: e.damage, age: 0 };
-      this.shots.push(shot);
-      events.push({ type: 'shotFired', shot });
+      events.push({ type: 'shotFired', shot: this.fireShot(e.x, e.y, angle, e.damage, RANGED.shotSpeed) });
     } else if (e.inPosition) {
       e.facing = angle;
       if (e.shotWait <= 0) e.windup = RANGED.windup;
@@ -200,10 +242,10 @@ export class EnemySystem {
     }
   }
 
-  private stepShots(dt: number, player: Player, events: EnemyEvent[]): void {
+  private stepShots(dt: number, player: Player, events: EnemyEvent[], dodge: Dodge): void {
     let kept = 0;
     for (const s of this.shots) {
-      const dist = RANGED.shotSpeed * dt;
+      const dist = s.speed * dt;
       const r = RANGED.shotRadius;
       let wall = sweepCircleBounds(s.x, s.y, s.dx, s.dy, dist, r, ARENA.width, ARENA.height);
       for (const rect of this.obstacles) {
@@ -211,7 +253,11 @@ export class EnemySystem {
         if (hit) wall = hit;
       }
       const reach = wall ? wall.t : dist;
-      const playerAt = sweepPointCircle(s.x, s.y, s.dx, s.dy, reach, player.x, player.y, player.radius + r);
+      let playerAt = s.dodged ? null : sweepPointCircle(s.x, s.y, s.dx, s.dy, reach, player.x, player.y, player.radius + r);
+      if (playerAt !== null && dodge(s.dx, s.dy)) {
+        s.dodged = true;
+        playerAt = null;
+      }
       const travel = playerAt ?? reach;
       s.x += s.dx * travel;
       s.y += s.dy * travel;

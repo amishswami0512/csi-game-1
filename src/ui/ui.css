@@ -32,6 +32,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .hud-wave small { display: block; font-size: 14px; color: var(--muted); }
 .hud-kills { position: absolute; top: 18px; right: 22px; font-size: 18px; font-variant-numeric: tabular-nums; }
 
+.ability { position: absolute; right: 22px; bottom: 18px; display: grid; grid-template-columns: auto auto; gap: 2px 12px; align-items: center; font-size: 16px; }
+.ability-key { grid-row: 1 / 4; width: 48px; line-height: 48px; border: 3px solid var(--mint); border-radius: 10px; background: linear-gradient(to top, #1f8f7a var(--fill, 100%), var(--ink) var(--fill, 100%)); text-align: center; font-size: 24px; font-weight: 900; }
+.ability-state { color: var(--mint); font-size: 14px; font-variant-numeric: tabular-nums; }
+.ability[data-state="cooldown"] .ability-key { border-color: var(--muted); color: var(--muted); }
+.ability[data-state="cooldown"] .ability-state { color: var(--muted); }
+.ability[data-state="active"] .ability-key { background: var(--mint); color: var(--ink); text-shadow: none; }
+.pips { display: flex; gap: 4px; min-height: 9px; }
+.pips i { width: 9px; height: 9px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1px var(--muted); }
+.pips i.on { background: var(--mint); box-shadow: 0 0 0 1px var(--ink); }
+.boss-bar { display: none; position: absolute; top: 74px; left: 50%; width: min(520px, 60vw); transform: translateX(-50%); text-align: center; font-size: 18px; color: #ffe9b8; }
+.boss-bar.show { display: block; }
+.boss-track { height: 14px; margin-top: 4px; border: 3px solid var(--ink); border-radius: 6px; background: var(--ink); overflow: hidden; }
+.boss-fill { height: 100%; background: #8f63ff; transform-origin: left; transition: transform 0.12s; }
+.banner.boss { color: #ffe9b8; background: linear-gradient(90deg, transparent, rgb(74 38 160 / 0.85) 25% 75%, transparent); padding: 14px 0; }
 .banner { position: absolute; top: 22%; width: 100%; text-align: center; font-size: clamp(32px, 6vw, 64px); font-weight: 900; text-shadow: 0 4px 0 var(--ink); opacity: 0; }
 .banner small { display: block; font-size: 0.32em; font-weight: 700; color: var(--muted); }
 .banner.show { animation: banner var(--time) ease-out; }

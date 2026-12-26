@@ -187,7 +187,7 @@ describe('weapons', () => {
   });
 
   it('the Sniper pierces before its bounce, hits each enemy once, and is consumed after it', () => {
-    const sys = new BulletSystem([], 1000, 1000);
+    const sys = new BulletSystem([], undefined, 1000, 1000);
     const enemies: Circle[] = [{ x: 700, y: 500, radius: 15 }, { x: 800, y: 500, radius: 15 }];
     const events: BulletEvent<Circle>[] = [];
     const player = { x: -999, y: 0, radius: 16 };

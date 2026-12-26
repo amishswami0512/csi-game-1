@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BulletSystem, isArmed, type BulletEvent, type Circle } from '../src/bullets/BulletSystem';
+import { BulletSystem, isArmed, type BulletEvent, type Circle, type Dodge } from '../src/bullets/BulletSystem';
 import { afterDefense } from '../src/combat/damage';
 import type { Rect } from '../src/core/geometry';
 
@@ -11,9 +11,9 @@ const STEP = 1 / 120;
 
 function shoot(opts: {
   x: number; y: number; angle: number; rects?: Rect[]; player?: Circle; enemies?: Circle[];
-  speed?: number; step?: number; time?: number; muzzle?: number;
+  speed?: number; step?: number; time?: number; muzzle?: number; dodge?: Dodge;
 }) {
-  const sys = new BulletSystem(opts.rects ?? [], W, H);
+  const sys = new BulletSystem(opts.rects ?? [], opts.dodge, W, H);
   const events: BulletEvent<Circle>[] = [];
   const player = opts.player ?? FAR;
   const enemies = opts.enemies ?? [];
@@ -82,7 +82,7 @@ describe('contacts and lifetime', () => {
 
   it.each([1 / 30, 1 / 60, 1 / 120, 1 / 144])('lives exactly 1 s at step %f, bounced or not', (step) => {
     for (const x of [100, 700]) {
-      const sys = new BulletSystem([], W, H);
+      const sys = new BulletSystem([], undefined, W, H);
       const events: BulletEvent<Circle>[] = [];
       sys.fire(x, 500, 0, SPEC, 0, FAR, [], events);
       let t = 0;

@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { ENEMIES, ENEMY_AI, FEEL, RANGED, type EnemyKind } from '../config/balance';
+import type { BossState } from '../boss/BossBrain';
+import { BOSS, ENEMIES, ENEMY_AI, FEEL, RANGED, type BossTier, type EnemyKind } from '../config/balance';
 import { COLOR } from '../config/theme';
 import { DEPTH } from '../scenes/depth';
 import type { Enemy, EnemyShot } from './EnemySystem';
@@ -73,11 +74,47 @@ const ART: Record<EnemyKind, (ctx: Ctx, r: number, fill: string) => void> = {
   },
 };
 
+/** A horned hulk with a glowing core. The major version wears a crown of spikes. */
+function drawBoss(ctx: Ctx, r: number, tier: BossTier): void {
+  const body = css(COLOR.boss);
+  const trim = css(COLOR.bossTrim);
+  const ring = (n: number, radius: number, turn = 0): void => {
+    for (let i = 0; i < n; i++) {
+      const a = turn + (i / n) * Math.PI * 2;
+      ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * radius, Math.sin(a) * radius);
+    }
+    ctx.closePath();
+  };
+  if (tier === 'major') {
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI / 8 + (i / 8) * Math.PI * 2;
+      shape(ctx, trim, () => {
+        ctx.moveTo(Math.cos(a - 0.2) * r * 0.85, Math.sin(a - 0.2) * r * 0.85);
+        ctx.lineTo(Math.cos(a) * (r + 11), Math.sin(a) * (r + 11));
+        ctx.lineTo(Math.cos(a + 0.2) * r * 0.85, Math.sin(a + 0.2) * r * 0.85);
+        ctx.closePath();
+      });
+    }
+  }
+  for (const side of [-1, 1]) {
+    shape(ctx, trim, () => {
+      ctx.moveTo(r * 0.45, side * r * 0.85);
+      ctx.quadraticCurveTo(r * 1.15, side * r * 0.95, r * 1.25, side * r * 0.3);
+      ctx.quadraticCurveTo(r * 0.95, side * r * 0.6, r * 0.7, side * r * 0.5);
+      ctx.closePath();
+    });
+  }
+  shape(ctx, body, () => ring(8, r - 1, Math.PI / 8));
+  shape(ctx, '#5a2fd0', () => ring(8, r * 0.66, Math.PI / 8));
+  shape(ctx, trim, () => ctx.arc(0, 0, r * 0.3, 0, Math.PI * 2));
+  shape(ctx, body, () => ctx.arc(0, 0, r * 0.15, 0, Math.PI * 2));
+  eyes(ctx, r * 0.68, r * 0.24, 4);
+}
+
 function makeTextures(scene: Phaser.Scene): void {
-  for (const kind of Object.keys(ART) as EnemyKind[]) {
-    const key = `enemy-${kind}`;
-    if (scene.textures.exists(key)) continue;
-    const half = ENEMIES[kind].radius + PAD;
+  const make = (key: string, radius: number, draw: (ctx: Ctx) => void): void => {
+    if (scene.textures.exists(key)) return;
+    const half = radius + PAD;
     const texture = scene.textures.createCanvas(key, half * 2 * DETAIL, half * 2 * DETAIL)!;
     const ctx = texture.getContext();
     ctx.scale(DETAIL, DETAIL);
@@ -85,8 +122,14 @@ function makeTextures(scene: Phaser.Scene): void {
     ctx.lineWidth = 2.5;
     ctx.lineJoin = 'round';
     ctx.strokeStyle = INK;
-    ART[kind](ctx, ENEMIES[kind].radius, css(COLOR[kind]));
+    draw(ctx);
     texture.refresh();
+  };
+  for (const kind of Object.keys(ART) as EnemyKind[]) {
+    make(`enemy-${kind}`, ENEMIES[kind].radius, (ctx) => ART[kind](ctx, ENEMIES[kind].radius, css(COLOR[kind])));
+  }
+  for (const tier of Object.keys(BOSS.tiers) as BossTier[]) {
+    make(`boss-${tier}`, BOSS.tiers[tier].radius, (ctx) => drawBoss(ctx, BOSS.tiers[tier].radius, tier));
   }
 }
 
@@ -116,16 +159,17 @@ export class EnemyView {
     this.under.clear().fillStyle(COLOR.shadow, 0.8);
     this.over.clear();
     for (const e of enemies) {
-      const grown = 1 - Math.max(0, e.spawnLeft) / ENEMY_AI.spawnTime;
+      const grown = 1 - Math.max(0, e.spawnLeft) / (e.boss ? BOSS.introTime : ENEMY_AI.spawnTime);
       const image = this.imageFor(e);
       const { angle, hz } = FEEL.enemyWobble;
-      const wobble = e.inPosition ? 0 : Math.sin(time * hz * Math.PI * 2 + this.phaseOf(image)) * angle;
+      const wobble = e.inPosition || e.boss ? 0 : Math.sin(time * hz * Math.PI * 2 + this.phaseOf(image)) * angle;
       image.setPosition(e.x, e.y).setRotation(e.facing + wobble);
       image.setScale((0.4 + 0.6 * grown) / DETAIL).setAlpha(0.35 + 0.65 * grown);
       if ((this.flashUntil.get(e) ?? 0) > time) image.setTintFill(COLOR.white);
       else image.clearTint();
       this.under.fillCircle(e.x + 5, e.y + 5, e.radius * grown);
       if (e.windup > 0) this.drawWindup(e);
+      if (e.boss) this.drawBossWarning(e, e.boss, image, time);
     }
     for (const s of shots) this.drawShot(s, time);
   }
@@ -133,7 +177,7 @@ export class EnemyView {
   private imageFor(e: Enemy): Phaser.GameObjects.Image {
     let image = this.images.get(e);
     if (!image) {
-      image = this.scene.add.image(e.x, e.y, `enemy-${e.kind}`).setDepth(DEPTH.enemies);
+      image = this.scene.add.image(e.x, e.y, e.boss ? `boss-${e.boss.tier}` : `enemy-${e.kind}`).setDepth(DEPTH.enemies);
       image.setData('phase', Math.random() * Math.PI * 2);
       this.images.set(e, image);
     }
@@ -152,6 +196,44 @@ export class EnemyView {
     const y = e.y + Math.sin(e.facing) * (e.radius + 9);
     this.over.fillStyle(COLOR.white, 0.9).fillCircle(x, y, RANGED.shotRadius * k);
     this.over.lineStyle(2, COLOR.enemyShot, k).strokeCircle(x, y, RANGED.shotRadius * (3 - 2 * k));
+  }
+
+  /** Every boss attack is announced: a lane for the charge, spokes for the ring, circles for summons. */
+  private drawBossWarning(e: Enemy, b: BossState, image: Phaser.GameObjects.Image, time: number): void {
+    const { under, over } = this;
+    const k = 1 - Math.max(0, b.timer) / b.duration;
+    const blink = 0.5 + 0.5 * Math.sin(time * 30);
+    if (b.phase === 'chargeWindup') {
+      image.x += Math.sin(time * 70) * 2.5 * k;
+      const cos = Math.cos(b.angle);
+      const sin = Math.sin(b.angle);
+      const at = (along: number, side: number) => ({ x: e.x + cos * along - sin * side, y: e.y + sin * along + cos * side });
+      const quad = (length: number) => [at(0, -e.radius), at(length, -e.radius), at(length, e.radius), at(0, e.radius)];
+      const end = b.lane + e.radius;
+      under.fillStyle(COLOR.enemyShot, 0.16).fillPoints(quad(end), true);
+      under.fillStyle(COLOR.enemyShot, 0.28).fillPoints(quad(end * k), true);
+      under.lineStyle(3, COLOR.enemyShot, 0.9).strokePoints(quad(end), true);
+      under.fillStyle(COLOR.shadow, 0.8);
+    } else if (b.phase === 'ringWindup') {
+      over.lineStyle(4, COLOR.enemyShot, 0.4 + 0.6 * k).strokeCircle(e.x, e.y, e.radius + 60 * (1 - k));
+      over.lineStyle(3, COLOR.enemyShot, 0.25 + 0.6 * k);
+      for (let i = 0; i < BOSS.ring.count; i++) {
+        const a = b.angle + (i / BOSS.ring.count) * Math.PI * 2;
+        const from = e.radius + 6;
+        const to = from + 46 * k;
+        over.lineBetween(e.x + Math.cos(a) * from, e.y + Math.sin(a) * from, e.x + Math.cos(a) * to, e.y + Math.sin(a) * to);
+      }
+    } else if (b.phase === 'summonWindup') {
+      for (const m of b.marks) {
+        over.lineStyle(3, COLOR.basic, 0.5 + 0.5 * blink).strokeCircle(m.x, m.y, 20);
+        over.fillStyle(COLOR.basic, 0.45).fillCircle(m.x, m.y, 20 * k);
+      }
+    } else if (b.phase === 'stunned') {
+      for (let i = 0; i < 3; i++) {
+        const a = time * 5 + (i * Math.PI * 2) / 3;
+        over.fillStyle(COLOR.bossTrim).fillCircle(e.x + Math.cos(a) * e.radius * 0.8, e.y + Math.sin(a) * e.radius * 0.45, 5);
+      }
+    }
   }
 
   /** Spinning pink diamonds: nothing the player fires has this shape or colour. */

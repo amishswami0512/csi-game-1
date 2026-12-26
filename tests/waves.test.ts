@@ -62,12 +62,12 @@ describe('waves', () => {
   });
 
   it('scales linearly with speed capped at +30%', () => {
-    expect(scaleForWave('basic', 1)).toEqual({ health: 40, damage: 10, speed: 90 });
-    const w11 = scaleForWave('basic', 11);
+    expect(scaleForWave(ENEMIES.basic, 1)).toEqual({ health: 40, damage: 10, speed: 90 });
+    const w11 = scaleForWave(ENEMIES.basic, 11);
     expect(w11.health).toBeCloseTo(88);
     expect(w11.damage).toBeCloseTo(16);
     expect(w11.speed).toBeCloseTo(108);
-    expect(scaleForWave('basic', 100).speed).toBeCloseTo(117);
+    expect(scaleForWave(ENEMIES.basic, 100).speed).toBeCloseTo(117);
   });
 
   it('never spawns inside a surface or near the player', () => {
@@ -110,7 +110,7 @@ describe('combat', () => {
 
   it('enemy shots stop at walls instead of bouncing', () => {
     const { foes, run } = setup('basic', 600);
-    foes.shots.push({ x: 1200, y: 900, dx: 0, dy: -1, damage: 12, age: 0 });
+    foes.shots.push({ x: 1200, y: 900, dx: 0, dy: -1, speed: 260, damage: 12, age: 0, dodged: false });
     expect(run(0.5)).toEqual(['shotBroke']);
     expect(foes.shots).toHaveLength(0);
   });

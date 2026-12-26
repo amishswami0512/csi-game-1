@@ -18,7 +18,10 @@ export class FlowField {
   private readonly buckets: number[][];
   private target = -1;
 
-  constructor(rects: readonly Rect[], width: number, height: number, private readonly cell: number = ENEMY_AI.pathCell) {
+  constructor(
+    rects: readonly Rect[], width: number, height: number,
+    clearance: number = ENEMY_AI.wallClearance, private readonly cell: number = ENEMY_AI.pathCell,
+  ) {
     this.cols = Math.ceil(width / cell);
     this.rows = Math.ceil(height / cell);
     this.weight = new Uint8Array(this.cols * this.rows);
@@ -27,7 +30,7 @@ export class FlowField {
     for (let i = 0; i < this.weight.length; i++) {
       const { x, y } = this.centre(i);
       const gap = Math.min(x, y, width - x, height - y, ...rects.map((r) => rectSurface(x, y, r).dist));
-      this.weight[i] = gap <= 0 ? 0 : gap < ENEMY_AI.wallClearance ? ENEMY_AI.wallCost : 1;
+      this.weight[i] = gap <= 0 ? 0 : gap < clearance ? ENEMY_AI.wallCost : 1;
     }
   }
 
