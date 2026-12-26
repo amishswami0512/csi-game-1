@@ -1,5 +1,6 @@
-import { RARITIES, WEAPONS } from '../config/balance';
+import { BOSS_ORDER, RARITIES, WEAPONS } from '../config/balance';
 import { ITEMS } from '../items/items';
+import { BOSS_LORE } from '../lore/lore';
 import type { Run } from '../run/Run';
 import { el, uiRoot } from './dom';
 
@@ -20,12 +21,12 @@ export class DebugPanel {
     this.choose('Get item', ITEMS.map((x) => x.name), (r, i) => r.gain(ITEMS[i]!.id));
     this.choose('Cards', RARITIES, (r, i) => r.offerCards(RARITIES[i]!));
 
+    const bosses = [...BOSS_ORDER.mini, ...BOSS_ORDER.major];
+    this.choose('Boss', bosses.map((id) => BOSS_LORE[id].name), (r, i) => r.spawnBoss(bosses[i]!));
     this.action('Mini chest', (r) => r.dropChest(r.player.x + 90, r.player.y, 'mini'));
     this.action('Major chest', (r) => r.dropChest(r.player.x + 90, r.player.y, 'major'));
     this.action('Kill all', (r) => r.killAll());
     this.action('Lose 20 health', (r) => r.hurt(20));
-    this.action('Spawn mini-boss', (r) => r.spawnBoss('mini'));
-    this.action('Spawn major boss', (r) => r.spawnBoss('major'));
 
     const toggle = el('label', '', this.root, 'Invincible');
     const box = el('input', '', toggle);

@@ -165,3 +165,16 @@ export function isPathClear(
   const dy = (by - ay) / dist;
   return rects.every((rect) => sweepCircleRect(ax, ay, dx, dy, dist, r, rect) === null);
 }
+
+/** Where an endless line through (x, y) enters and leaves a w by h box. The point must be inside. */
+export function lineAcross(x: number, y: number, angle: number, w: number, h: number): [Vec, Vec] {
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  const reach = (sx: number, sy: number): number => Math.min(
+    sx > 0 ? (w - x) / sx : sx < 0 ? -x / sx : Infinity,
+    sy > 0 ? (h - y) / sy : sy < 0 ? -y / sy : Infinity,
+  );
+  const ahead = reach(dx, dy);
+  const behind = reach(-dx, -dy);
+  return [{ x: x - dx * behind, y: y - dy * behind }, { x: x + dx * ahead, y: y + dy * ahead }];
+}

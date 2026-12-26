@@ -1,4 +1,4 @@
-import type { Rarity } from './balance';
+import type { BossId, Rarity } from './balance';
 
 /** Mint is yours and safe. Coral can hurt you. Nothing else may use those two colours. */
 export const COLOR = {
@@ -42,6 +42,11 @@ export const RARITY_COLOR: Record<Rarity, string> = {
   Rare: '#62adff',
   Epic: '#c78bff',
   Legendary: '#ffb52e',
+};
+
+/** Body colour of each boss. Its trim is always COLOR.bossTrim. */
+export const BOSS_COLOR: Record<BossId, number> = {
+  warden: 0x7d4dff, crowned: 0x7d4dff, lamplighter: 0x3b55c4, spadeworth: 0x8c5b36, choirmaster: 0x2c6fae, magistrate: 0x56566c,
 };
 
 export const toNumber = (hex: string): number => parseInt(hex.slice(1), 16);

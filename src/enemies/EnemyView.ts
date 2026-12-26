@@ -1,137 +1,11 @@
 import type Phaser from 'phaser';
 import type { BossState } from '../boss/BossBrain';
-import { BOSS, ENEMIES, ENEMY_AI, FEEL, RANGED, type BossTier, type EnemyKind } from '../config/balance';
+import { ARENA, BOSS, ENEMY_AI, FEEL, RANGED } from '../config/balance';
 import { COLOR } from '../config/theme';
+import { lineAcross } from '../core/geometry';
 import { DEPTH } from '../scenes/depth';
+import { DETAIL, makeTextures } from './art';
 import type { Enemy, EnemyShot } from './EnemySystem';
-
-/** Textures are drawn larger than life so they stay sharp on scaled displays. */
-const DETAIL = 3;
-const PAD = 14;
-
-type Ctx = CanvasRenderingContext2D;
-const css = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
-const INK = css(COLOR.outline);
-
-function shape(ctx: Ctx, fill: string, path: () => void): void {
-  ctx.beginPath();
-  path();
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.stroke();
-}
-
-const eyes = (ctx: Ctx, x: number, gap: number, size: number): void => {
-  ctx.fillStyle = INK;
-  for (const y of [-gap, gap]) {
-    ctx.beginPath();
-    ctx.arc(x, y, size, 0, Math.PI * 2);
-    ctx.fill();
-  }
-};
-
-/** Each kind has its own silhouette, facing right. */
-const ART: Record<EnemyKind, (ctx: Ctx, r: number, fill: string) => void> = {
-  basic(ctx, r, fill) {
-    // Arms reaching forwards.
-    for (const y of [-r * 0.62, r * 0.62]) shape(ctx, fill, () => ctx.roundRect(2, y - 3.5, r + 5, 7, 3.5));
-    shape(ctx, fill, () => ctx.arc(0, 0, r - 1, 0, Math.PI * 2));
-    eyes(ctx, r * 0.4, r * 0.32, 2.4);
-  },
-  fast(ctx, r, fill) {
-    // A dart.
-    shape(ctx, fill, () => {
-      ctx.moveTo(r + 7, 0);
-      ctx.lineTo(-r * 0.75, -r);
-      ctx.lineTo(-r * 0.3, 0);
-      ctx.lineTo(-r * 0.75, r);
-      ctx.closePath();
-    });
-    eyes(ctx, r * 0.35, r * 0.22, 1.9);
-  },
-  tank(ctx, r, fill) {
-    // A slab with heavy shoulders.
-    for (const y of [-r * 0.78, r * 0.78]) shape(ctx, fill, () => ctx.roundRect(-r * 0.5, y - 8, r * 1.35, 16, 6));
-    shape(ctx, fill, () => ctx.roundRect(-r * 0.82, -r * 0.82, r * 1.64, r * 1.64, 9));
-    ctx.strokeRect(-r * 0.45, -r * 0.45, r * 0.6, r * 0.9);
-    eyes(ctx, r * 0.52, r * 0.26, 3.2);
-  },
-  ranged(ctx, r, fill) {
-    // A diamond with a barrel.
-    shape(ctx, fill, () => ctx.roundRect(0, -5, r + 9, 10, 3));
-    shape(ctx, fill, () => {
-      ctx.moveTo(r, 0);
-      ctx.lineTo(0, -r - 2);
-      ctx.lineTo(-r, 0);
-      ctx.lineTo(0, r + 2);
-      ctx.closePath();
-    });
-    ctx.fillStyle = css(COLOR.white);
-    ctx.beginPath();
-    ctx.arc(1, 0, r * 0.36, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  },
-};
-
-/** A horned hulk with a glowing core. The major version wears a crown of spikes. */
-function drawBoss(ctx: Ctx, r: number, tier: BossTier): void {
-  const body = css(COLOR.boss);
-  const trim = css(COLOR.bossTrim);
-  const ring = (n: number, radius: number, turn = 0): void => {
-    for (let i = 0; i < n; i++) {
-      const a = turn + (i / n) * Math.PI * 2;
-      ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * radius, Math.sin(a) * radius);
-    }
-    ctx.closePath();
-  };
-  if (tier === 'major') {
-    for (let i = 0; i < 8; i++) {
-      const a = Math.PI / 8 + (i / 8) * Math.PI * 2;
-      shape(ctx, trim, () => {
-        ctx.moveTo(Math.cos(a - 0.2) * r * 0.85, Math.sin(a - 0.2) * r * 0.85);
-        ctx.lineTo(Math.cos(a) * (r + 11), Math.sin(a) * (r + 11));
-        ctx.lineTo(Math.cos(a + 0.2) * r * 0.85, Math.sin(a + 0.2) * r * 0.85);
-        ctx.closePath();
-      });
-    }
-  }
-  for (const side of [-1, 1]) {
-    shape(ctx, trim, () => {
-      ctx.moveTo(r * 0.45, side * r * 0.85);
-      ctx.quadraticCurveTo(r * 1.15, side * r * 0.95, r * 1.25, side * r * 0.3);
-      ctx.quadraticCurveTo(r * 0.95, side * r * 0.6, r * 0.7, side * r * 0.5);
-      ctx.closePath();
-    });
-  }
-  shape(ctx, body, () => ring(8, r - 1, Math.PI / 8));
-  shape(ctx, '#5a2fd0', () => ring(8, r * 0.66, Math.PI / 8));
-  shape(ctx, trim, () => ctx.arc(0, 0, r * 0.3, 0, Math.PI * 2));
-  shape(ctx, body, () => ctx.arc(0, 0, r * 0.15, 0, Math.PI * 2));
-  eyes(ctx, r * 0.68, r * 0.24, 4);
-}
-
-function makeTextures(scene: Phaser.Scene): void {
-  const make = (key: string, radius: number, draw: (ctx: Ctx) => void): void => {
-    if (scene.textures.exists(key)) return;
-    const half = radius + PAD;
-    const texture = scene.textures.createCanvas(key, half * 2 * DETAIL, half * 2 * DETAIL)!;
-    const ctx = texture.getContext();
-    ctx.scale(DETAIL, DETAIL);
-    ctx.translate(half, half);
-    ctx.lineWidth = 2.5;
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = INK;
-    draw(ctx);
-    texture.refresh();
-  };
-  for (const kind of Object.keys(ART) as EnemyKind[]) {
-    make(`enemy-${kind}`, ENEMIES[kind].radius, (ctx) => ART[kind](ctx, ENEMIES[kind].radius, css(COLOR[kind])));
-  }
-  for (const tier of Object.keys(BOSS.tiers) as BossTier[]) {
-    make(`boss-${tier}`, BOSS.tiers[tier].radius, (ctx) => drawBoss(ctx, BOSS.tiers[tier].radius, tier));
-  }
-}
 
 export class EnemyView {
   private readonly images = new Map<Enemy, Phaser.GameObjects.Image>();
@@ -167,7 +41,8 @@ export class EnemyView {
       image.setScale((0.4 + 0.6 * grown) / DETAIL).setAlpha(0.35 + 0.65 * grown);
       if ((this.flashUntil.get(e) ?? 0) > time) image.setTintFill(COLOR.white);
       else image.clearTint();
-      this.under.fillCircle(e.x + 5, e.y + 5, e.radius * grown);
+      image.setVisible(!e.hidden);
+      if (!e.hidden) this.under.fillCircle(e.x + 5, e.y + 5, e.radius * grown);
       if (e.windup > 0) this.drawWindup(e);
       if (e.boss) this.drawBossWarning(e, e.boss, image, time);
     }
@@ -184,7 +59,7 @@ export class EnemyView {
   private imageFor(e: Enemy): Phaser.GameObjects.Image {
     let image = this.images.get(e);
     if (!image) {
-      image = this.scene.add.image(e.x, e.y, e.boss ? `boss-${e.boss.tier}` : `enemy-${e.kind}`).setDepth(DEPTH.enemies);
+      image = this.scene.add.image(e.x, e.y, e.boss ? e.boss.id : e.kind).setDepth(DEPTH.enemies);
       image.setData('phase', Math.random() * Math.PI * 2);
       this.images.set(e, image);
     }
@@ -205,7 +80,7 @@ export class EnemyView {
     this.over.lineStyle(2, COLOR.enemyShot, k).strokeCircle(x, y, RANGED.shotRadius * (3 - 2 * k));
   }
 
-  /** Every boss attack is announced: a lane for the charge, spokes for the ring, circles for summons. */
+  /** Every boss attack is announced by a pink shape showing where it will land. */
   private drawBossWarning(e: Enemy, b: BossState, image: Phaser.GameObjects.Image, time: number): void {
     const { under, over } = this;
     const k = 1 - Math.max(0, b.timer) / b.duration;
@@ -240,7 +115,81 @@ export class EnemyView {
         const a = time * 5 + (i * Math.PI * 2) / 3;
         over.fillStyle(COLOR.bossTrim).fillCircle(e.x + Math.cos(a) * e.radius * 0.8, e.y + Math.sin(a) * e.radius * 0.45, 5);
       }
+    } else {
+      this.drawMoreWarnings(e, b, k, image, time);
     }
+  }
+
+  /** Pink dotted spokes that show which way shots will leave. */
+  private spokes(e: Enemy, angles: readonly number[], length: number, alpha: number): void {
+    this.over.lineStyle(3, COLOR.enemyShot, alpha);
+    const from = e.radius + 6;
+    for (const a of angles) {
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      this.over.lineBetween(e.x + c * from, e.y + s * from, e.x + c * (from + length), e.y + s * (from + length));
+    }
+  }
+
+  /** A circle on the floor that fills until it bursts. */
+  private filling(x: number, y: number, radius: number, k: number): void {
+    const g = this.under;
+    g.fillStyle(COLOR.enemyShot, 0.13).fillCircle(x, y, radius);
+    g.fillStyle(COLOR.enemyShot, 0.3).fillCircle(x, y, radius * k);
+    g.lineStyle(3, COLOR.enemyShot, 0.9).strokeCircle(x, y, radius);
+  }
+
+  private drawMoreWarnings(e: Enemy, b: BossState, k: number, image: Phaser.GameObjects.Image, time: number): void {
+    const { under, over } = this;
+    if (b.phase === 'fanWindup') {
+      const { spread, count } = BOSS.fan;
+      const reach = 230;
+      under.fillStyle(COLOR.enemyShot, 0.1 + 0.16 * k);
+      under.slice(e.x, e.y, reach, b.angle - spread / 2, b.angle + spread / 2).fillPath();
+      this.spokes(e, Array.from({ length: count }, (_, i) => b.angle + spread * (i / (count - 1) - 0.5)), 40 + 80 * k, 0.4 + 0.6 * k);
+    } else if (b.phase === 'blasting') {
+      for (const blast of b.blasts) this.filling(blast.x, blast.y, blast.radius, 1 - Math.max(0, blast.timer) / blast.duration);
+    } else if (b.phase === 'sinking') {
+      image.setScale(image.scale * (1 - k * 0.75)).setAlpha(1 - k * 0.6);
+      over.lineStyle(5, COLOR.wallEdge, 1 - k).strokeCircle(e.x, e.y, e.radius * (0.7 + k * 0.6));
+    } else if (b.phase === 'digging') {
+      const { lock, radius } = BOSS.burrow;
+      if (b.timer <= lock) this.filling(e.x, e.y, radius, 1 - Math.max(0, b.timer) / lock);
+      for (let i = 0; i < 7; i++) {
+        const a = i * 2.4 + Math.floor(time * 14) * 0.9;
+        under.fillStyle(COLOR.wallEdge, 0.9).fillCircle(e.x + Math.cos(a) * (12 + i * 4), e.y + Math.sin(a) * (12 + i * 4), 5);
+      }
+    } else if (b.phase === 'spiralWindup') {
+      const { arms, turn } = BOSS.spiral;
+      // Curved arms, bending the way the spiral will turn.
+      for (let step = 0; step < 5; step++) {
+        const from = e.radius + 8 + step * 22 * k;
+        for (let i = 0; i < arms; i++) {
+          const a = b.angle + (i / arms) * Math.PI * 2 - step * 0.13 * turn;
+          over.fillStyle(COLOR.enemyShot, 0.35 + 0.65 * k).fillCircle(e.x + Math.cos(a) * from, e.y + Math.sin(a) * from, 7 - step);
+        }
+      }
+    } else if (b.phase === 'curtainWindup') {
+      const { gap } = BOSS.curtain;
+      const r = e.radius + 60;
+      over.lineStyle(7, COLOR.enemyShot, 0.35 + 0.6 * k).beginPath();
+      over.arc(e.x, e.y, r, b.angle + gap / 2, b.angle + Math.PI * 2 - gap / 2).strokePath();
+      // The way out.
+      under.fillStyle(COLOR.white, 0.16 + 0.1 * k).slice(e.x, e.y, 260, b.angle - gap / 2, b.angle + gap / 2).fillPath();
+    } else if (b.phase === 'verdictWindup') {
+      const { halfWidth } = BOSS.verdict;
+      for (const l of b.lines) {
+        const [p, q] = lineAcross(l.x, l.y, l.angle, ARENA.width, ARENA.height);
+        under.lineStyle(halfWidth * 2, COLOR.enemyShot, 0.16).lineBetween(p.x, p.y, q.x, q.y);
+        under.lineStyle(halfWidth * 2 * k, COLOR.enemyShot, 0.3).lineBetween(p.x, p.y, q.x, q.y);
+      }
+      // Walls hide the floor, so the middle of each line is drawn above them too.
+      over.lineStyle(3, COLOR.enemyShot, 0.35 + 0.6 * k);
+      for (const l of b.lines) {
+        const [p, q] = lineAcross(l.x, l.y, l.angle, ARENA.width, ARENA.height);
+        over.lineBetween(p.x, p.y, q.x, q.y);
+      }
+    }
+    under.fillStyle(COLOR.shadow, 0.8);
   }
 
   /** Spinning pink diamonds: nothing the player fires has this shape or colour. */

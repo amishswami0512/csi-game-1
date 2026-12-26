@@ -13,7 +13,7 @@ const ATTRIBUTE_TEXT: Record<Attribute, { name: string; about: string; read: (p:
   luck: { name: 'Luck', about: 'Better odds of rare weapons', read: (p) => short(p.luck) },
   dexterity: { name: 'Dexterity', about: 'Faster firing', read: (p) => percent(p.dexterity) },
   moveSpeed: { name: 'Movement Speed', about: 'Move faster', read: (p) => percent(p.moveBonus) },
-  dodgeCharges: { name: 'Observation', about: 'One more dodge charge', read: (p) => `${p.dodgeCharges} charges` },
+  dodgeCharges: { name: 'Observation', about: 'One more dodge charge', read: (p) => String(p.dodgeCharges) },
   dodgeCooldown: { name: 'Observation', about: 'Shorter cooldown', read: (p) => seconds(p.dodgeCooldown) },
 };
 

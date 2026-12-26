@@ -25,7 +25,7 @@ WASD move, mouse aim, R Observation, Esc pause. Firing is automatic and constant
 2. On its first contact with a wall, pillar or boundary it reflects, loses 50% of its damage, and can now hurt both enemies and the player.
 3. On its second contact it vanishes. Upgrades never add bounces.
 4. Every player bullet vanishes 1 second after firing, bounced or not. Upgrades never extend this.
-5. A bullet is consumed when it hits an enemy or the player. **[default]**
+5. A bullet is consumed when it hits an enemy or the player. **[default]** Exceptions, only before the bounce: Sniper and Void Cannon pierce every enemy, Plasma Rifle and Crossbow pierce one. Homing and pull also end at the bounce.
 6. Bounced bullets change colour and get a distinct trail and sound.
 7. Collision must be reliable: no tunnelling through walls, no sticking inside them, correct behaviour at corners. Use swept collision or sub-steps.
 
@@ -45,29 +45,45 @@ The player holds one weapon. Choosing a weapon card replaces it. All weapons hav
 | Pistol (start) | Common | 20 | 3 | 600 | Baseline |
 | Revolver | Common | 35 | 1.8 | 700 | Heavy, accurate |
 | SMG | Common | 9 | 8 | 600 | Slight spread |
+| Uzi | Uncommon | 8 | 12 | 620 | Sprays wildly |
+| Hornet | Uncommon | 14 | 5 | 480 | Steers towards enemies until it bounces |
 | Shotgun | Uncommon | 12 × 6 pellets | 1.2 | 550 | Wide cone |
 | Burst Rifle | Uncommon | 18 × 3 burst | 1.8 bursts | 700 | Tight burst |
 | Assault Rifle | Rare | 22 | 6 | 750 | All-rounder |
 | Sniper | Rare | 90 | 0.9 | 1100 | Pierces enemies before bouncing |
-| Plasma Rifle | Epic | 45 | 4 | 650 | Large bullets |
-| Minigun | Legendary | 16 | 16 | 750 | Spins up, wide spread |
+| Crossbow | Rare | 72 | 1.3 | 900 | Pierces one enemy, knocks back |
+| Janus | Rare | 24 × 2 | 3.2 | 680 | Fires forwards and backwards at once |
+| Plasma Rifle | Epic | 60 | 4 | 650 | Large bullets, pierces one enemy. Clearly stronger than every Rare and lower gun |
+| Comet Sling | Epic | 105 | 2.1 | 260, speeding up to 1500 | Knocks back |
+| Minigun | Legendary | 20 | 16 | 750 | Spins up, wide spread |
+| Void Cannon | Legendary | 150 | 1.9 | 460 | Drags enemies in, pierces all |
+
+Legendaries stay stronger overall than the Plasma Rifle.
 
 No flamethrower, railgun or chain lightning.
 
-## Weapon rarity, Luck and level locks
-Base odds: Common 73.5, Uncommon 15, Rare 8.5, Epic 2.5, Legendary 0.5 (percent).
+## Rarity, Luck and level locks
+Base odds in percent:
 
-Luck modifies them, with diminishing returns **[default formula]**:
+| Roll | Common | Uncommon | Rare | Epic | Legendary | Legendary cap |
+|---|---|---|---|---|---|---|
+| Weapon cards | 70.5 | 15 | 8.5 | 4.5 | 1.5 | 4 |
+| Mini-boss chests | 67.5 | 15 | 8.5 | 6.25 | 2.75 | 8 |
+| Major boss chests | 47.5 | 20 | 13.5 | 11.25 | 7.75 | 15 |
+
+Luck modifies all three, with diminishing returns **[default formula]**:
 - s = Luck / (Luck + 10)
 - weight = base × (1 + k × s), with k = 0, 0.5, 1, 1.5, 2 from Common to Legendary
-- Normalise to 100%. Cap Legendary at 3% and give any excess to Common.
+- Normalise to 100%. Cap Legendary as shown and give any excess to Common.
 
-Level locks: Common and Uncommon from level 1, Rare from level 8, Epic from level 15, Legendary from level 25. Roll first. If the rolled rarity is locked, give a weapon from the highest unlocked rarity instead.
+Level locks, for weapons only: Common and Uncommon from level 1, Rare from level 8, Epic from level 15, Legendary from level 25. Roll first. If the rolled rarity is locked, give a weapon from the highest unlocked rarity instead.
 
 ## Level-up cards
-Enemies drop XP gems that are pulled in when the player is close. On level-up, pause and show exactly three cards; the player picks exactly one.
+Enemies drop XP gems that are pulled in when the player is close. When a wave ends, all XP on the map flies to the player. Several level-ups are handled one at a time. On level-up, pause and show exactly three cards; the player picks exactly one.
 - Card 1: always a random weapon (rarity as above). Show its stats against the current weapon.
 - Cards 2 and 3: always attributes, rolled independently, each with a 1-in-6 chance of each attribute. Duplicates are allowed. Reroll a capped attribute.
+
+Rare, Epic and Legendary cards each look clearly different, with Legendary the most colourful and animated. Text stays readable.
 
 XP needed for the next level = 20 + 10 × (level − 1). **[default]**
 
@@ -101,12 +117,28 @@ Wave w spawns 8 + 4w enemies over about 20 s, never right next to the player. It
 
 Contact damage has a 0.6 s cooldown. Enemy shots are visibly different from player bullets and do not bounce. Cap live enemies at 150 and queue the rest.
 
-## Boss **[default design]**
-One boss design. It appears every 3 waves as a mini-boss, and every 10 waves as a stronger major version (3× health, faster attacks, extra volley). When both fall on the same wave, spawn only the major one.
+## Bosses **[default design]**
+A mini-boss every 3 waves, and a major boss every 10 (3× health, faster attacks, extra volley). When both fall on the same wave, spawn only the major one. Each kind takes turns in this order:
+
+| Boss | Tier | Attacks |
+|---|---|---|
+| The Warden | Mini | Charge, ring, summon |
+| The Last Lamplighter | Mini | Aimed fans, bursting circles |
+| Old Spadeworth | Mini | Burrow and burst out, aimed fans, summon |
+| The Crowned Warden | Major | Charge, ring, summon |
+| The Drowned Choirmaster | Major | Spiral, rings with one opening, summon |
+| The Hollow Magistrate | Major | Crossed lines, chasing circles, aimed fans |
+
 - 600 base health, scaled by wave.
-- Attacks, each clearly telegraphed: a charge, a ring of 12 bullets, summoning zombies.
+- Every attack is clearly telegraphed. Observation dodges bullets only, not circles, lines or contact.
 - Intro banner, health bar, unique sound and a satisfying death.
-- Drops a large XP reward (100 mini, 300 major). No chests in this version.
+- Drops a large XP reward: mini 100 as one large pink crystal, major 300 as gems. Also drops a chest.
+
+## Chests and items
+Every boss drops a chest holding one item, rolled with the odds above. Opening it pauses the run and plays an animation with the rarity's colour and sound, then shows the item's name and description. Owned items show on the HUD. At least two items per rarity. **[default effects, in `balance.ts`]** No item may add bounces or bullet lifetime. If the player owns every copy of a rarity's items, the roll steps down one rarity.
+
+## Story
+Dot Merriweather, a bell-ringer's apprentice, lost the clapper of the Evening Bell that kept the dead of Low Vesper asleep. All names, bios and lines are original and live in `src/lore/lore.ts`. They appear in boss intros, short one-liners and a codex, and never slow play.
 
 ## Arena
 2400 × 1600 with a following camera. Boundary walls plus many pillars and short walls, placed so any open spot is within about 220 px of a surface. This keeps every shot risky. Leave lanes wide enough for large waves. Enemies must path around obstacles without getting stuck.
@@ -131,9 +163,9 @@ With `?debug=1`, allow setting level, weapon and wave, spawning the boss and tog
 6. Production build and deployment to Vercel, with step-by-step instructions and a README.
 
 ## Tests
-Unit test (Vitest): bullet arming, damage halving, second-contact removal and 1 s lifetime; rarity odds totalling 100% at any Luck; level-lock downgrade; Observation charges and cooldown; boss schedule. Playtest each phase for stuck bullets and stuck enemies.
+Unit test (Vitest): bullet arming, damage halving, second-contact removal and 1 s lifetime; rarity odds totalling 100% at any Luck; level-lock downgrade; chest drops; Observation charges and cooldown; boss schedule. Playtest each phase for stuck bullets and stuck enemies.
 
 ## Out of scope
-No leaderboards. Do not build Google sign-in, profiles, friends, run history, chests, collectibles or multiplayer now. Keep run results in one clean object so they can be added later.
+No leaderboards. Do not build Google sign-in, profiles, friends, run history or multiplayer now. Keep run results in one clean object so they can be added later.
 
 Start with a short plan and the folder structure, then build phase 1.

@@ -256,6 +256,30 @@ export const RECIPES: Record<SoundName, Recipe> = {
     for (const [i, f] of [294, 370, 440, 587, 740].entries()) s.tone(0.75 + i * 0.09, 0.8, 'triangle', f, f, 0.45);
     return 2;
   },
+  bossShot(s, p) {
+    s.tone(0, 0.12, 'triangle', 620 * p, 210, 0.6);
+    s.hiss(0, 0.05, 'bandpass', 2200 * p, 900, 1.2, 0.5);
+    return 0.13;
+  },
+  bossBlast(s) {
+    s.hiss(0, 0.4, 'lowpass', 2800, 110, 0.8, 1.1);
+    s.tone(0, 0.35, 'sine', 160, 34, 1.2);
+    return 0.42;
+  },
+  bossVerdict(s) {
+    // Two knocks of a gavel.
+    for (const at of [0, 0.13]) {
+      s.hiss(at, 0.06, 'bandpass', 1200, 500, 1.4, 1.2);
+      s.tone(at, 0.18, 'triangle', 240, 70, 1);
+    }
+    s.tone(0.13, 0.4, 'sine', 90, 30, 1.2);
+    return 0.55;
+  },
+  bossDig(s) {
+    for (let i = 0; i < 4; i++) s.hiss(i * 0.12, 0.12, 'lowpass', 1100 - i * 150, 200, 1, 1.1);
+    s.tone(0, 0.5, 'sine', 95, 32, 1, 0.04);
+    return 0.55;
+  },
   chestDrop(s) {
     s.tone(0, 0.2, 'sine', 130, 48, 1.1);
     s.hiss(0, 0.1, 'bandpass', 700, 350, 1.2, 0.9);

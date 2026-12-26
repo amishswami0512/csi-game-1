@@ -3,6 +3,7 @@ import { el } from './dom';
 import { percent, seconds, time, whole } from './format';
 import type { ItemId } from '../items/items';
 import { itemChip } from './itemChip';
+import { LAST_WORDS } from '../lore/lore';
 import { Screen } from './Screen';
 
 export class GameOver extends Screen {
@@ -11,6 +12,8 @@ export class GameOver extends Screen {
     el('div', 'score', this.panel, whole(result.score));
     if (isBest) el('p', 'best new', this.panel, 'New best score!');
     else el('p', 'best', this.panel, `Best: ${whole(best?.score ?? 0)}`);
+
+    el('p', 'last-words muted', this.panel, LAST_WORDS[Math.floor(Math.random() * LAST_WORDS.length)]);
 
     const stats = el('dl', 'stats', this.panel);
     const { attributes: a } = result;

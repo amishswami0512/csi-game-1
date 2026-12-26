@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Observation } from '../src/abilities/Observation';
 import { OBSTACLES } from '../src/arena/layout';
 import { BulletSystem, type BulletEvent, type Circle } from '../src/bullets/BulletSystem';
-import { BOSS, PISTOL } from '../src/config/balance';
+import { BOSS, BOSSES, BOSS_ORDER, MAX_BOSS_RADIUS, PISTOL, type BossId } from '../src/config/balance';
 import { EnemySystem, type EnemyEvent } from '../src/enemies/EnemySystem';
 import { Player } from '../src/player/Player';
 import { Run } from '../src/run/Run';
@@ -78,11 +78,15 @@ describe('Observation', () => {
 describe('boss schedule', () => {
   it('is mini every 3 waves, major every 10, and only major on wave 30', () => {
     const plan = Array.from({ length: 30 }, (_, i) => bossFor(i + 1));
-    plan.forEach((tier, i) => {
+    const plain = plan.map((id) => id && BOSSES[id].tier);
+    plain.forEach((tier, i) => {
       const wave = i + 1;
       expect(tier).toBe(wave % 10 === 0 ? 'major' : wave % 3 === 0 ? 'mini' : null);
     });
-    expect(plan[29]).toBe('major');
+    expect(plain[29]).toBe('major');
+    const { mini, major } = BOSS_ORDER;
+    expect(plan.filter((id, i) => id && (i + 1) % 10)).toEqual([...mini, ...mini, ...mini]);
+    expect([10, 20, 30, 40].map(bossFor)).toEqual([...major, major[0]]);
   });
 
   it('spawns one boss with the wave, and the wave lasts until it dies', () => {
@@ -110,10 +114,10 @@ describe('boss schedule', () => {
 });
 
 describe('boss fight', () => {
-  const fight = (tier: 'mini' | 'major', wave: number, seconds: number, seed: number) => {
+  const fight = (id: BossId, wave: number, seconds: number, seed: number) => {
     const foes = new EnemySystem(OBSTACLES, seeded(seed));
     const player = new Player(OBSTACLES);
-    const boss = foes.spawnBoss(tier, wave, 1500, 960);
+    const boss = foes.spawnBoss(id, wave, 1500, 960);
     const events: EnemyEvent[] = [];
     let summoned = 0;
     let clearance = Infinity;
@@ -131,12 +135,13 @@ describe('boss fight', () => {
 
   it('has 600 health scaled by wave, tripled for a major', () => {
     const foes = new EnemySystem(OBSTACLES, seeded(1));
-    expect(foes.spawnBoss('mini', 3, 500, 500).maxHealth).toBeCloseTo(600 * 1.24);
-    expect(foes.spawnBoss('major', 10, 500, 500).maxHealth).toBeCloseTo(600 * 3 * 2.08);
+    expect(foes.spawnBoss('warden', 3, 500, 500).maxHealth).toBeCloseTo(600 * 1.24);
+    expect(foes.spawnBoss('crowned', 10, 500, 500).maxHealth).toBeCloseTo(600 * 3 * 2.08);
   });
 
-  it.each(['mini', 'major'] as const)('%s uses all three attacks, always after a warning', (tier) => {
-    const { count, summoned, clearance } = fight(tier, 10, 60, 5);
+  it.each(['warden', 'crowned'] as const)('%s uses all three attacks, always after a warning', (id) => {
+    const { tier } = BOSSES[id];
+    const { count, summoned, clearance } = fight(id, 10, 60, 5);
     expect(count('bossCharge')).toBeGreaterThan(1);
     expect(count('bossRing')).toBeGreaterThan(1);
     expect(count('bossSummon')).toBe(BOSS.tiers[tier].maxSummons);
@@ -149,7 +154,7 @@ describe('boss fight', () => {
     for (const tier of ['mini', 'major'] as const) {
       const foes = new EnemySystem(OBSTACLES, seeded(1));
       const player = new Player(OBSTACLES);
-      const boss = foes.spawnBoss(tier, 10, 1500, 960);
+      const boss = foes.spawnBoss(tier === 'mini' ? 'warden' : 'crowned', 10, 1500, 960);
       boss.spawnLeft = 0;
       Object.assign(boss.boss!, { phase: 'ringWindup', timer: DT / 2, volleysLeft: BOSS.tiers[tier].volleys });
       foes.step(DT, player, []);
@@ -163,12 +168,12 @@ describe('boss fight', () => {
   });
 
   it('a major attacks more often than a mini', () => {
-    expect(fight('major', 10, 40, 6).count('bossWarn')).toBeGreaterThan(fight('mini', 10, 40, 6).count('bossWarn'));
+    expect(fight('crowned', 10, 40, 6).count('bossWarn')).toBeGreaterThan(fight('warden', 10, 40, 6).count('bossWarn'));
   });
 
   it('drops all its XP and clears its shots when it dies', () => {
     const run = new Run(OBSTACLES, seeded(2));
-    const boss = run.foes.spawnBoss('major', 10, run.player.x + 300, run.player.y);
+    const boss = run.foes.spawnBoss('crowned', 10, run.player.x + 300, run.player.y);
     boss.health = 1;
     run.foes.fireShot(200, 1000, 0, 5, 1);
     run.player.aim = 0;
@@ -186,8 +191,8 @@ describe('boss fight', () => {
       player.y = y;
       const foes = new EnemySystem(OBSTACLES, random);
       for (let n = 0; n < 4; n++) {
-        const at = pickSpawn(player, BOSS.tiers.major.radius, OBSTACLES, random);
-        const boss = foes.spawnBoss('major', 1, at.x, at.y);
+        const at = pickSpawn(player, MAX_BOSS_RADIUS, OBSTACLES, random);
+        const boss = foes.spawnBoss('crowned', 1, at.x, at.y);
         boss.spawnLeft = 0;
         let near = false;
         for (let i = 0; i < 60 * 25 && !near; i++) {
@@ -199,5 +204,86 @@ describe('boss fight', () => {
         foes.enemies.length = 0;
       }
     }
+  });
+});
+
+describe('new bosses', () => {
+  const setup = (id: BossId, x = 1500, y = 960) => {
+    const foes = new EnemySystem(OBSTACLES, seeded(8));
+    const player = new Player(OBSTACLES);
+    const boss = foes.spawnBoss(id, 1, x, y);
+    boss.spawnLeft = 0;
+    const events: EnemyEvent[] = [];
+    const run = (seconds: number, each?: () => void) => {
+      for (let i = 0; i < seconds * 120; i++) {
+        foes.step(DT, player, events);
+        each?.();
+      }
+    };
+    return { foes, player, boss, b: boss.boss!, events, run };
+  };
+
+  it.each(Object.keys(BOSSES) as BossId[])('%s uses its whole kit, warns before each attack and stays out of walls', (id) => {
+    const { foes, boss, b, events, run } = setup(id);
+    const used = new Set<string>();
+    let clearance = Infinity;
+    let live = 0;
+    run(90, () => {
+      if (b.last) used.add(b.last);
+      if (!boss.hidden) clearance = Math.min(clearance, surfaceDistance(boss.x, boss.y) - boss.radius);
+      live = Math.max(live, foes.shots.length);
+      for (const e of foes.enemies) if (!e.boss) e.health = 0;
+      foes.removeDead();
+    });
+    expect([...used].sort()).toEqual([...BOSSES[id].attacks].sort());
+    expect(events.filter((e) => e.type === 'bossWarn').length).toBeGreaterThan(8);
+    expect(clearance).toBeGreaterThan(-0.01);
+    expect(live).toBeLessThan(200);
+  });
+
+  it('blasts and lines hurt whoever stands still, and miss whoever leaves', () => {
+    for (const [id, phase] of [['lamplighter', 'scatter'], ['magistrate', 'verdict'], ['magistrate', 'chase'], ['spadeworth', 'burrow']] as const) {
+      const hits = (angle: number | null): number => {
+        const t = setup(id, 1500, 700);
+        t.b.only = phase;
+        t.b.timer = 0;
+        for (let i = 0; i < 120 * 2.6; i++) {
+          t.foes.step(DT, t.player, t.events);
+          if (angle !== null) t.player.step(DT, Math.cos(angle), Math.sin(angle));
+        }
+        return t.events.filter((e) => e.type === 'struck').length;
+      };
+      expect(hits(null), `${id} ${phase} standing`).toBeGreaterThan(0);
+      const escapes = Array.from({ length: 16 }, (_, i) => hits((i / 16) * Math.PI * 2)).filter((n) => n === 0);
+      expect(escapes.length, `${id} ${phase} ways out`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('Old Spadeworth cannot be shot or touched underground, and always comes back up', () => {
+    const { foes, player, boss, b, events, run } = setup('spadeworth');
+    b.only = 'burrow';
+    b.timer = 0;
+    run(BOSS.burrow.sink + 0.1);
+    expect(boss.hidden).toBe(true);
+    const sys = new BulletSystem<typeof boss>([]);
+    const shots: BulletEvent<typeof boss>[] = [];
+    sys.fire(boss.x - 60, boss.y, 0, { damage: 5, speed: 600, radius: 5 }, 0, player, foes.enemies, shots);
+    for (let i = 0; i < 24; i++) sys.step(DT, player, foes.enemies, shots);
+    expect(shots.some((e) => e.type === 'hitEnemy')).toBe(false);
+    expect(events.some((e) => e.type === 'contact')).toBe(false);
+    run(BOSS.burrow.travel);
+    expect(boss.hidden).toBe(false);
+    expect(Math.hypot(boss.x - player.x, boss.y - player.y)).toBeLessThan(BOSS.burrow.radius);
+  });
+
+  it('the Choirmaster always leaves an opening in his rings', () => {
+    const { foes, b, run } = setup('choirmaster');
+    b.only = 'curtain';
+    b.timer = 0;
+    run(BOSS.curtain.windup + 0.02);
+    const angles = foes.shots.map((s) => Math.atan2(s.dy, s.dx)).sort((p, q) => p - q);
+    const gaps = angles.map((a, i) => ((angles[(i + 1) % angles.length]! - a) + Math.PI * 2) % (Math.PI * 2));
+    expect(Math.max(...gaps)).toBeGreaterThan(BOSS.curtain.gap);
+    expect(foes.shots.length).toBeGreaterThan(20);
   });
 });

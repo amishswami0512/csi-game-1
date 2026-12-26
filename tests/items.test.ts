@@ -146,7 +146,7 @@ describe('items', () => {
     expect(run.clockWait).toBeGreaterThan(25);
   });
 
-  it('The Stolen Clapper tolls every 40 kills, and a chain of kills cannot loop forever', () => {
+  it('The Lost Clapper tolls every 40 kills, and a chain of kills cannot loop forever', () => {
     const run = start();
     run.gain('bellClapper');
     for (let i = 0; i < 100; i++) run.foes.spawn('basic', 1, run.player.x + 200, run.player.y + 60);
@@ -163,7 +163,7 @@ describe('items', () => {
 describe('chests', () => {
   it.each(['mini', 'major'] as const)('a %s boss drops one chest with one item', (tier) => {
     const run = start(4);
-    const boss = run.foes.spawnBoss(tier, 3, run.player.x + 230, run.player.y);
+    const boss = run.foes.spawnBoss(tier === 'mini' ? 'lamplighter' : 'choirmaster', 3, run.player.x + 230, run.player.y);
     boss.health = 1;
     run.player.aim = 0;
     steps(run, 0.5);
@@ -192,7 +192,7 @@ describe('chests', () => {
 describe('XP', () => {
   it('a mini-boss drops a single big crystal worth all its XP', () => {
     const run = start();
-    const boss = run.foes.spawnBoss('mini', 3, run.player.x + 300, run.player.y);
+    const boss = run.foes.spawnBoss('spadeworth', 3, run.player.x + 300, run.player.y);
     boss.health = 1;
     run.player.aim = 0;
     for (let i = 0; i < 200 && boss.health > 0; i++) run.step(DT, 0, 0);

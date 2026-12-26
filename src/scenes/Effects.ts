@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { FEEL } from '../config/balance';
+import type { Vec } from '../core/geometry';
 import { COLOR, FONT } from '../config/theme';
 import { DEPTH } from './depth';
 
@@ -14,6 +15,7 @@ export class Effects {
   private readonly marks: Mark[] = [];
   private readonly pops: Pop[] = [];
   private readonly waves: Pop[] = [];
+  private readonly beams: { from: Vec; to: Vec; width: number; color: number; life: number }[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(DEPTH.effects);
@@ -32,6 +34,11 @@ export class Effects {
   /** Lights up the stretch of wall a bullet bounced off. */
   bounceMark(x: number, y: number, nx: number, ny: number): void {
     this.marks.push({ x, y, nx, ny, life: FEEL.bounceMark.duration });
+  }
+
+  /** A line across the arena that flashes and fades. */
+  beam(from: Vec, to: Vec, width: number, color: number): void {
+    this.beams.push({ from, to, width, color, life: FEEL.beamTime });
   }
 
   /** A ring that sweeps out from a point to a set distance. */
@@ -65,6 +72,12 @@ export class Effects {
     prune(this.sparks, dt);
     prune(this.pops, dt);
     prune(this.waves, dt);
+    prune(this.beams, dt);
+    for (const { from, to, width, color, life } of this.beams) {
+      const k = life / FEEL.beamTime;
+      g.lineStyle(width * k, color, 0.8 * k).lineBetween(from.x, from.y, to.x, to.y);
+      g.lineStyle(width * k * 0.4, COLOR.white, k).lineBetween(from.x, from.y, to.x, to.y);
+    }
     for (const w of this.waves) {
       const k = w.life / FEEL.tollTime;
       g.lineStyle(4 + 12 * k, w.color, k).strokeCircle(w.x, w.y, w.radius * (1 - k));

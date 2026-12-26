@@ -1,9 +1,10 @@
 import { BulletSystem, type BulletEvent } from '../bullets/BulletSystem';
 import { Observation } from '../abilities/Observation';
 import { applyCard, rollCards, type Card } from '../cards/cards';
-import { BOSS, BULLET_AI, CHEST, ENEMIES, GEMS, ITEM, LEVEL, PISTOL, PLAYER, WAVES, WEAPONS, xpToNext, type BossTier, type Rarity, type WeaponStats } from '../config/balance';
+import { BOSS, BOSSES, BULLET_AI, CHEST, ENEMIES, GEMS, ITEM, LEVEL, PISTOL, PLAYER, WAVES, WEAPONS, xpToNext, type BossId, type BossTier, type Rarity, type WeaponStats } from '../config/balance';
 import type { Rect } from '../core/geometry';
 import { EnemySystem, type Enemy, type EnemyEvent } from '../enemies/EnemySystem';
+import type { BossEvent } from '../boss/BossBrain';
 import { Inventory, rollItem, type ItemId, type ItemInfo } from '../items/items';
 import { Player } from '../player/Player';
 import { bossFor, pickKind, pickSpawn, WaveSystem } from '../waves/WaveSystem';
@@ -17,8 +18,8 @@ export type RunEvent =
   | { type: 'playerHurt'; x: number; y: number; angle: number; amount: number; own: boolean }
   | { type: 'dodged'; dx: number; dy: number }
   | { type: 'observationOn' | 'observationOff' | 'observationReady' }
-  | { type: 'bossSpawned'; enemy: Enemy; tier: BossTier }
-  | { type: 'bossWarn' | 'bossCharge' | 'bossRing' | 'bossSummon' | 'bossCrash'; enemy: Enemy }
+  | { type: 'bossSpawned'; enemy: Enemy }
+  | BossEvent
   | { type: 'enemyHit' | 'enemyDied'; enemy: Enemy; x: number; y: number; angle: number }
   | { type: 'enemyShot' | 'enemyShotBroke'; x: number; y: number }
   | { type: 'gem'; value: number; big: boolean }
@@ -54,6 +55,7 @@ export class Run {
   readonly chests: Chest[] = [];
   /** The item from the chest being opened. The run is paused until it is taken. */
   reward: ItemInfo | null = null;
+  rewardTier: BossTier = 'mini';
   /** Seconds of stopped time left, and until the Stopped Clock works again. */
   frozen = 0;
   clockWait = 0;
@@ -120,10 +122,10 @@ export class Run {
     if (this.observation.activate(this.player.dodgeCharges)) this.events.push({ type: 'observationOn' });
   }
 
-  spawnBoss(tier: BossTier): void {
-    const at = pickSpawn(this.player, BOSS.tiers[tier].radius, this.obstacles, this.random);
-    const enemy = this.foes.spawnBoss(tier, Math.max(1, this.waves.wave), at.x, at.y);
-    this.events.push({ type: 'bossSpawned', enemy, tier });
+  spawnBoss(id: BossId): void {
+    const at = pickSpawn(this.player, BOSSES[id].radius, this.obstacles, this.random);
+    const enemy = this.foes.spawnBoss(id, Math.max(1, this.waves.wave), at.x, at.y);
+    this.events.push({ type: 'bossSpawned', enemy });
   }
 
   private readonly dodge = (dx: number, dy: number): boolean => {
@@ -172,6 +174,7 @@ export class Run {
       const near = Math.hypot(chest.x - player.x, chest.y - player.y) <= CHEST.radius + player.radius;
       if (this.over || this.reward || chest.age < CHEST.settle || !near) continue;
       this.chests.splice(this.chests.indexOf(chest), 1);
+      this.rewardTier = chest.tier;
       this.reward = rollItem(chest.tier, player.luck, this.items, this.random);
       this.events.push({ type: 'chestTouched', x: chest.x, y: chest.y });
       return;
@@ -185,7 +188,7 @@ export class Run {
     if (this.frozen <= 0) this.events.push({ type: 'timeResumed' });
   }
 
-  /** The Stolen Clapper. Kills made by a toll count towards the next one. */
+  /** The Lost Clapper. Kills made by a toll count towards the next one. */
   private tollBell(): void {
     const copies = this.items.count('bellClapper');
     const { kills, damage, radius } = ITEM.bellClapper;
@@ -373,6 +376,8 @@ export class Run {
           this.foes.knock(enemy, -Math.cos(angle), -Math.sin(angle), ITEM.thornCuff.knockback);
           this.damageEnemy(enemy, this.items.thorns, enemy.x, enemy.y, angle + Math.PI);
         }
+      } else if (event.type === 'struck') {
+        this.hurtPlayer(event.damage, event.x, event.y, Math.atan2(player.y - event.y, player.x - event.x));
       } else if ('enemy' in event) {
         this.events.push(event);
       } else {

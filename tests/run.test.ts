@@ -55,6 +55,7 @@ it('plays 12 waves without a stuck wave', () => {
     if (target) run.player.aim = Math.atan2(target.y - run.player.y, target.x - run.player.x);
     run.step(DT, 0, 0);
     run.pick(Math.floor(random() * 3));
+    run.takeReward();
     waveTime = run.waves.wave === wave ? waveTime + DT : 0;
     wave = run.waves.wave;
     if (waveTime > 240) throw new Error(`wave ${wave} stuck with ${run.enemiesLeft} left`);

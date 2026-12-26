@@ -1,5 +1,7 @@
 /** Every tunable number in the game lives here. Distances are px, times are seconds. */
 
+import type { Cue } from '../lore/lore';
+
 export const SIM = {
   /** Longest slice simulated at once. Frames are split into equal slices no longer than this. */
   maxStep: 1 / 120,
@@ -274,9 +276,7 @@ export const RANGED = {
 } as const;
 
 export interface BossStats {
-  readonly radius: number;
   readonly healthFactor: number;
-  readonly speed: number;
   /** Time between attacks. */
   readonly gap: number;
   /** Multiplies every warning time. Lower is faster. */
@@ -299,14 +299,65 @@ export const BOSS = {
   gems: 10,
   gemScatter: 40,
   tiers: {
-    mini: { radius: 38, healthFactor: 1, speed: 70, gap: 2.2, windupFactor: 1, volleys: 1, summonCount: 4, maxSummons: 3, xp: 100 },
-    major: { radius: 46, healthFactor: 3, speed: 80, gap: 1.4, windupFactor: 0.75, volleys: 2, summonCount: 6, maxSummons: 5, xp: 300 },
+    mini: { healthFactor: 1, gap: 2.2, windupFactor: 1, volleys: 1, summonCount: 4, maxSummons: 3, xp: 100 },
+    major: { healthFactor: 3, gap: 1.4, windupFactor: 0.75, volleys: 2, summonCount: 6, maxSummons: 5, xp: 300 },
   } satisfies Record<BossTier, BossStats>,
   /** The charge stops turning for the last `lock` seconds of its warning, so it can be sidestepped. */
   charge: { windup: 0.95, lock: 0.35, speed: 640, time: 0.9, damage: 30, stun: 0.9 },
   ring: { windup: 0.85, count: 12, speed: 210, damage: 12, volleyGap: 0.4 },
   summon: { windup: 1, distance: 120, playerGap: 130 },
+  /** Aimed spreads. Fires one more volley than the boss's rings do. */
+  fan: { windup: 0.75, count: 5, spread: 0.95, speed: 270, damage: 11, volleyGap: 0.45 },
+  /** Circles that fill up and burst. They ignore walls, and Observation cannot dodge them. */
+  blast: { radius: 85, fuse: 1.05, damage: 22, scatterCount: 5, scatterDistance: 210, scatterDelay: 0.1, chaseCount: 5, chaseGap: 0.4 },
+  /** Sinks, tunnels to the player, then bursts out. The spot is fixed for the last `lock` seconds. */
+  burrow: { sink: 0.6, travel: 1.7, lock: 0.85, radius: 115, damage: 26, shards: 8, stun: 1.1 },
+  spiral: { windup: 1.05, time: 3.2, arms: 3, interval: 0.15, turn: 1.7, speed: 190, damage: 11 },
+  /** Rings of shots with one opening, which moves each time. */
+  curtain: { windup: 1.05, count: 30, gap: 1, shift: 0.7, rings: 3, ringGap: 0.85, speed: 170, damage: 13 },
+  /** Crossed lines through the player's position that strike the whole arena. */
+  verdict: { windup: 1.05, halfWidth: 32, rounds: 2, damage: 24 },
 } as const;
+
+export type BossId = 'warden' | 'lamplighter' | 'spadeworth' | 'crowned' | 'choirmaster' | 'magistrate';
+export type BossAttack = 'charge' | 'ring' | 'summon' | 'fan' | 'scatter' | 'chase' | 'burrow' | 'spiral' | 'curtain' | 'verdict';
+
+export interface BossKind {
+  readonly tier: BossTier;
+  readonly radius: number;
+  readonly speed: number;
+  readonly attacks: readonly BossAttack[];
+  readonly summons: EnemyKind;
+}
+
+export const BOSSES: Record<BossId, BossKind> = {
+  warden: { tier: 'mini', radius: 38, speed: 70, attacks: ['charge', 'ring', 'summon'], summons: 'basic' },
+  lamplighter: { tier: 'mini', radius: 34, speed: 85, attacks: ['fan', 'scatter'], summons: 'basic' },
+  spadeworth: { tier: 'mini', radius: 40, speed: 62, attacks: ['burrow', 'fan', 'summon'], summons: 'basic' },
+  crowned: { tier: 'major', radius: 46, speed: 80, attacks: ['charge', 'ring', 'summon'], summons: 'basic' },
+  choirmaster: { tier: 'major', radius: 46, speed: 62, attacks: ['spiral', 'curtain', 'summon'], summons: 'fast' },
+  magistrate: { tier: 'major', radius: 44, speed: 72, attacks: ['verdict', 'chase', 'fan'], summons: 'basic' },
+};
+
+/** The order bosses take turns in. After the last, it starts again. */
+export const BOSS_ORDER: Record<BossTier, readonly BossId[]> = {
+  mini: ['warden', 'lamplighter', 'spadeworth'],
+  major: ['crowned', 'choirmaster', 'magistrate'],
+};
+
+/** The widest boss. Boss pathfinding leaves room for it. */
+export const MAX_BOSS_RADIUS = Math.max(...Object.values(BOSSES).map((b) => b.radius));
+
+/** Dot's one-liners. */
+export const VOICE: {
+  readonly gap: number; readonly showTime: number;
+  readonly chance: Partial<Record<Cue, number>>; readonly always: readonly Cue[];
+} = {
+  gap: 12,
+  showTime: 3,
+  chance: { ownHit: 0.35, dodge: 0.3, waveClear: 0.6 },
+  always: ['start', 'majorDown', 'legendary', 'revive', 'timeStop'],
+};
 
 export const SCORE = { perKill: 10, perWave: 250 } as const;
 
@@ -347,11 +398,13 @@ export const FEEL = {
   enemyWobble: { angle: 0.12, hz: 1.6 },
   gameOverDelay: 0.8,
   bannerTime: 1.8,
+  bossBannerTime: 2.8,
   lowHealth: 0.3,
   /** Cards ignore input for this long, so a stray click cannot pick one. */
   cardGuard: 0.3,
   gemPop: 6,
   tollTime: 0.5,
+  beamTime: 0.3,
   chestPointer: 46,
   dodge: { slide: 26, time: 0.22, ghosts: 3, ghostTime: 0.32 },
   aura: { radius: 30, spin: 1.6 },
@@ -395,10 +448,11 @@ export const AUDIO = {
     observationReady: sound(0.3, 0, true),
     bossIntro: sound(0.62, 0, true), bossWarn: sound(0.45, 0, true), bossCharge: sound(0.6, 0, true),
     bossRing: sound(0.55, 0, true), bossSummon: sound(1, 0, true), bossCrash: sound(0.6, 0, true),
-    bossDeath: sound(0.55, 0, true),
+    bossDeath: sound(0.55, 0, true), bossShot: sound(0.3, 0.05), bossBlast: sound(0.55, 0.05, true),
+    bossVerdict: sound(0.6, 0, true), bossDig: sound(0.6, 0, true),
     chestDrop: sound(0.5, 0, true), chestShake: sound(0.4, 0, true),
     openCommon: sound(0.45, 0, true), openUncommon: sound(0.45, 0, true), openRare: sound(0.5, 0, true),
-    openEpic: sound(0.5, 0, true), openLegendary: sound(0.6, 0, true),
+    openEpic: sound(0.5, 0, true), openLegendary: sound(0.4, 0, true),
     crystal: sound(0.5, 0, true), timeStop: sound(0.6, 0, true), toll: sound(0.6, 0, true), revive: sound(0.6, 0, true),
     waveStart: sound(0.4, 0, true), waveClear: sound(0.4, 0, true), gameOver: sound(0.6, 0, true),
     uiHover: sound(0.12, 0.03), uiClick: sound(0.35, 0, true),

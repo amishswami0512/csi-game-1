@@ -1,6 +1,6 @@
-import { BossBrain, type BossState } from '../boss/BossBrain';
+import { BossBrain, type BossEvent, type BossState } from '../boss/BossBrain';
 import type { Dodge } from '../bullets/BulletSystem';
-import { ARENA, BOSS, ENEMIES, ENEMY_AI, KNOCKBACK_TIME, RANGED, WAVE_SCALING, type BossTier, type EnemyKind } from '../config/balance';
+import { ARENA, BOSS, BOSSES, ENEMIES, ENEMY_AI, KNOCKBACK_TIME, MAX_BOSS_RADIUS, RANGED, WAVE_SCALING, type BossId, type EnemyKind } from '../config/balance';
 import {
   isPathClear, pushOut, sweepCircleBounds, sweepCircleRect, sweepPointCircle, type Rect,
 } from '../core/geometry';
@@ -50,7 +50,9 @@ export interface EnemyShot {
 
 export type EnemyEvent =
   | { type: 'contact'; enemy: Enemy; damage: number }
-  | { type: 'bossWarn' | 'bossCharge' | 'bossRing' | 'bossSummon' | 'bossCrash'; enemy: Enemy }
+  | BossEvent
+  /** A blast or line caught the player. */
+  | { type: 'struck'; damage: number; x: number; y: number }
   | { type: 'shotFired' | 'shotHit' | 'shotBroke'; shot: EnemyShot };
 
 /** Wall checks use a slightly smaller body, so brushing along a wall does not count as blocked. */
@@ -80,7 +82,7 @@ export class EnemySystem {
 
   constructor(private readonly obstacles: readonly Rect[], private readonly random: () => number = Math.random) {
     this.flow = new FlowField(obstacles, ARENA.width, ARENA.height);
-    this.bossFlow = new FlowField(obstacles, ARENA.width, ARENA.height, BOSS.tiers.major.radius);
+    this.bossFlow = new FlowField(obstacles, ARENA.width, ARENA.height, MAX_BOSS_RADIUS);
     this.brain = new BossBrain(this, obstacles, random);
   }
 
@@ -89,10 +91,11 @@ export class EnemySystem {
     return this.add({ kind, xp, radius, boss: null }, scaleForWave(ENEMIES[kind], wave), ENEMY_AI.spawnTime, x, y);
   }
 
-  spawnBoss(tier: BossTier, wave: number, x: number, y: number): Enemy {
-    const { radius, xp, healthFactor, speed } = BOSS.tiers[tier];
+  spawnBoss(id: BossId, wave: number, x: number, y: number): Enemy {
+    const { tier, radius, speed } = BOSSES[id];
+    const { xp, healthFactor } = BOSS.tiers[tier];
     const base = { health: BOSS.health * healthFactor, damage: BOSS.contactDamage, speed };
-    const boss = this.brain.create(tier, wave);
+    const boss = this.brain.create(id, wave);
     return this.add({ kind: 'boss', xp, radius, boss }, scaleForWave(base, wave), BOSS.introTime, x, y);
   }
 
@@ -249,8 +252,10 @@ export class EnemySystem {
     const list = this.enemies;
     for (let i = 0; i < list.length; i++) {
       const a = list[i]!;
+      if (a.hidden) continue;
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j]!;
+        if (b.hidden) continue;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const min = a.radius + b.radius;
@@ -272,7 +277,7 @@ export class EnemySystem {
       const dy = e.y - player.y;
       const min = e.radius + player.radius;
       const dist = Math.hypot(dx, dy);
-      if (dist < min && dist > 1e-6) {
+      if (!e.hidden && dist < min && dist > 1e-6) {
         e.x = player.x + (dx / dist) * min;
         e.y = player.y + (dy / dist) * min;
       }

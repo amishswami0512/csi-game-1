@@ -29,7 +29,7 @@ export const ITEMS: readonly ItemInfo[] = [
   { id: 'paddedWalls', name: 'Pocket Echo', rarity: 'Epic', about: `Your own bullets hurt you ${pct(1 - ITEM.paddedWalls.ownDamage)} less.`, lore: 'It repeats your mistakes back to you, more quietly.' },
   { id: 'oldGrudge', name: 'Old Grudge', rarity: 'Epic', about: `Deal ${pct(ITEM.oldGrudge.damage)} more damage to enemies. Your own bullets hurt you no more than before.`, lore: 'Kept warm for years, just in case.' },
   { id: 'stoppedClock', name: 'Stopped Clock', rarity: 'Legendary', about: `When a hit leaves you below ${pct(ITEM.stoppedClock.below)} health, everything but you freezes for ${ITEM.stoppedClock.freeze} s. Recharges in ${ITEM.stoppedClock.recharge} s.`, lore: 'Right twice a day. This is the other time.' },
-  { id: 'bellClapper', name: 'The Stolen Clapper', rarity: 'Legendary', about: `Every ${ITEM.bellClapper.kills} kills, a bell tolls and deals ${ITEM.bellClapper.damage} damage to every enemy around you.`, lore: 'The tongue of the Evening Bell. It has missed talking.' },
+  { id: 'bellClapper', name: 'The Lost Clapper', rarity: 'Legendary', about: `Every ${ITEM.bellClapper.kills} kills, a bell tolls and deals ${ITEM.bellClapper.damage} damage to every enemy around you.`, lore: 'The tongue of the Evening Bell. It was in lost property the whole time.' },
 ];
 
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS.find((i) => i.id === id)!;

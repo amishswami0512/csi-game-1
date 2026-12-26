@@ -15,7 +15,7 @@ const LOGO = `<svg viewBox="0 0 440 74" aria-hidden="true">
 </svg>`;
 
 export class MainMenu extends Screen {
-  constructor(best: RunResult | null, on: { play: () => void; howTo: () => void; settings: () => void }) {
+  constructor(best: RunResult | null, on: { play: () => void; howTo: () => void; codex: () => void; settings: () => void }) {
     super('');
     this.root.classList.add('clear');
     this.panel.classList.add('title');
@@ -23,6 +23,7 @@ export class MainMenu extends Screen {
     el('div', 'logo', this.panel).innerHTML = LOGO;
     this.button('Play', on.play);
     this.button('How to Play', on.howTo, true);
+    this.button('Codex', on.codex, true);
     this.button('Settings', on.settings, true);
     const text = best
       ? `Best run: ${whole(best.score)} points, wave ${best.wave}, ${time(best.survivalTime)}`
@@ -47,6 +48,7 @@ export class HowToPlay extends Screen {
     rule('key', 'R', 'Observation: automatically dodge bullets until its charges run out. It does not stop zombies touching you.');
     rule('key', 'Esc', 'Pause.');
     rule('gem', 'Collect crystals to level up', 'Pick one card each level. A weapon card replaces your gun.');
+    rule('key', 'Chest', 'Every boss drops one. Walk into it for an item that lasts the whole run.');
     this.button('Back', back);
   }
 }
@@ -80,9 +82,10 @@ export class SettingsMenu extends Screen {
 }
 
 export class PauseMenu extends Screen {
-  constructor(items: readonly { id: ItemId; count: number }[], on: { resume: () => void; settings: () => void; restart: () => void; quit: () => void }) {
+  constructor(items: readonly { id: ItemId; count: number }[], on: { resume: () => void; codex: () => void; settings: () => void; restart: () => void; quit: () => void }) {
     super('Paused', on.resume);
     this.button('Resume', on.resume);
+    this.button('Codex', on.codex, true);
     this.button('Settings', on.settings, true);
     this.button('Restart', on.restart, true);
     this.button('Main menu', on.quit, true);

@@ -262,7 +262,7 @@ describe('weapons', () => {
     const run = new Run(OBSTACLES, seeded(3));
     const { foes } = run;
     const zombie = foes.spawn('basic', 1, 1200, 880);
-    const boss = foes.spawnBoss('mini', 1, 700, 1000);
+    const boss = foes.spawnBoss('warden', 1, 700, 1000);
     foes.knock(zombie, 0, -1, 5000);
     foes.knock(boss, 1, 0, 5000);
     foes.drag(700, 900, 500, 50);

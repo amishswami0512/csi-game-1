@@ -4,12 +4,15 @@ import { OBSTACLES } from '../arena/layout';
 import { Music } from '../audio/Music';
 import { Sfx } from '../audio/Sfx';
 import { BulletView } from '../bullets/BulletView';
-import { ARENA, CAMERA, FEEL, SIM, type BossTier } from '../config/balance';
-import { COLOR } from '../config/theme';
+import { ARENA, BOSS, CAMERA, FEEL, SIM, type BossId } from '../config/balance';
+import { BOSS_COLOR, COLOR } from '../config/theme';
+import { lineAcross } from '../core/geometry';
 import { EnemyView } from '../enemies/EnemyView';
 import type { Enemy } from '../enemies/EnemySystem';
 import { ChestView } from '../items/ChestView';
 import type { ItemInfo } from '../items/items';
+import { BOSS_LORE, type Cue } from '../lore/lore';
+import { Voice } from '../lore/Voice';
 import { PlayerView } from '../player/PlayerView';
 import { loadBest, saveIfBest } from '../run/results';
 import { Run, type RunEvent } from '../run/Run';
@@ -17,7 +20,8 @@ import { loadSettings, saveSettings } from '../run/settings';
 import { DebugPanel, debugEnabled } from '../ui/DebugPanel';
 import { GameOver } from '../ui/GameOver';
 import { ChestOpen } from '../ui/ChestOpen';
-import { BOSS_NAME, Hud } from '../ui/Hud';
+import { Codex } from '../ui/Codex';
+import { Hud } from '../ui/Hud';
 import { LevelUp } from '../ui/LevelUp';
 import { HowToPlay, MainMenu, PauseMenu, SettingsMenu } from '../ui/menus';
 import type { Screen } from '../ui/Screen';
@@ -47,7 +51,7 @@ export class GameScene extends Phaser.Scene {
   private gemView!: GemView;
   private chestView!: ChestView;
   private chestOpen: ChestOpen | null = null;
-  private lastChest: BossTier = 'mini';
+  private voice!: Voice;
   private hud!: Hud;
   private levelUp: LevelUp | null = null;
   private keys!: MoveKeys;
@@ -80,6 +84,7 @@ export class GameScene extends Phaser.Scene {
     this.gemView = new GemView(this);
     this.chestView = new ChestView(this);
     this.effects = new Effects(this);
+    this.voice = new Voice();
     this.hud = new Hud(() => this.pause());
     this.hud.show(this.playing);
     if (this.playing && debugEnabled()) this.debug = new DebugPanel(() => this.run);
@@ -137,7 +142,6 @@ export class GameScene extends Phaser.Scene {
     this.enemyView.draw(run.foes.enemies, run.foes.shots, now);
     this.bulletView.draw(run.bullets.bullets, now);
     this.gemView.draw(run.gems.gems, now);
-    if (run.chests[0]) this.lastChest = run.chests[0].tier;
     this.chestView.draw(run.chests, now);
     this.effects.update(dt);
     this.hud.update(run);
@@ -165,14 +169,15 @@ export class GameScene extends Phaser.Scene {
       }
       case 'enemyHit':
         enemyView.flash(event.enemy, now);
-        effects.burst(event.x, event.y, event.angle, 0.9, FEEL.enemyHitSparks, COLOR[event.enemy.kind]);
+        effects.burst(event.x, event.y, event.angle, 0.9, FEEL.enemyHitSparks, event.enemy.boss ? BOSS_COLOR[event.enemy.boss.id] : COLOR[event.enemy.kind]);
         sfx.play('enemyHit', event.x - player.x, event.y - player.y, event.enemy.boss ? FEEL.bossHitTone : 1);
         break;
       case 'enemyDied': {
         const { enemy } = event;
         enemyView.remove(enemy);
         if (enemy.boss) {
-          this.bossDied(enemy);
+          this.bossDied(enemy, enemy.boss.id);
+          this.say(enemy.boss.tier === 'major' ? 'majorDown' : 'miniDown', now);
           break;
         }
         effects.burst(enemy.x, enemy.y, event.angle, Math.PI, FEEL.enemyDeathSparks, COLOR[enemy.kind]);
@@ -193,10 +198,15 @@ export class GameScene extends Phaser.Scene {
         hud.hurt();
         this.shake(FEEL.hitShake);
         sfx.play(event.own ? 'selfHurt' : 'hurt');
+        if (player.health > 0) {
+          if (player.health < player.maxHealth * FEEL.lowHealth) this.say('lowHealth', now);
+          else if (event.own) this.say('ownHit', now);
+        }
         break;
       case 'dodged':
         this.playerView.dodge(player, event.dx, event.dy);
         sfx.play('dodge');
+        this.say('dodge', now);
         break;
       case 'observationOn':
         effects.pop(player.x, player.y, FEEL.aura.radius * 1.6, COLOR.safe);
@@ -209,9 +219,24 @@ export class GameScene extends Phaser.Scene {
       case 'observationReady':
         sfx.play('observationReady');
         break;
-      case 'bossSpawned':
-        hud.banner(BOSS_NAME[event.tier], event.tier === 'major' ? 'Major boss' : 'Mini-boss', true);
+      case 'bossSpawned': {
+        const { name, title, intro } = BOSS_LORE[event.enemy.boss!.id];
+        hud.banner(name, title, `"${intro}"`);
         sfx.play('bossIntro');
+        break;
+      }
+      case 'bossBlast':
+        effects.wave(event.x, event.y, event.radius, COLOR.enemyShot);
+        effects.burst(event.x, event.y, 0, Math.PI, FEEL.enemyDeathSparks, COLOR.enemyShot);
+        sfx.play('bossBlast', event.x - player.x, event.y - player.y);
+        break;
+      case 'bossVerdict':
+        for (const l of event.lines) {
+          const [from, to] = lineAcross(l.x, l.y, l.angle, ARENA.width, ARENA.height);
+          effects.beam(from, to, BOSS.verdict.halfWidth * 2, COLOR.enemyShot);
+        }
+        this.shake(FEEL.chargeShake);
+        sfx.play('bossVerdict');
         break;
       case 'bossCrash':
         this.shake(FEEL.chargeShake);
@@ -222,6 +247,8 @@ export class GameScene extends Phaser.Scene {
       case 'bossCharge':
       case 'bossRing':
       case 'bossSummon':
+      case 'bossShot':
+      case 'bossDig':
         sfx.play(event.type);
         break;
       case 'gem':
@@ -244,6 +271,7 @@ export class GameScene extends Phaser.Scene {
         effects.wave(player.x, player.y, 900, COLOR.white);
         hud.banner('Time stops');
         sfx.play('timeStop');
+        this.say('timeStop', now);
         break;
       case 'timeResumed':
         effects.pop(player.x, player.y, 60, COLOR.white);
@@ -256,14 +284,17 @@ export class GameScene extends Phaser.Scene {
         effects.wave(player.x, player.y, 200, COLOR.safe);
         hud.banner('Second wind', 'Spare Heartbeat used');
         sfx.play('revive');
+        this.say('revive', now);
         break;
       case 'waveStarted':
         hud.banner(`Wave ${event.wave}`);
         sfx.play('waveStart');
+        if (event.wave === 1) this.say('start', now);
         break;
       case 'waveCleared':
         hud.banner('Wave cleared', 'Some health restored');
         sfx.play('waveClear');
+        this.say('waveClear', now);
         break;
       case 'playerDied':
         this.die();
@@ -271,12 +302,17 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private say(cue: Cue, now: number): void {
+    const line = this.voice.say(cue, now);
+    if (line) this.hud.say(line);
+  }
+
   /** Slow motion, a hard shake and three rings of debris. */
-  private bossDied({ x, y, radius }: Enemy): void {
+  private bossDied({ x, y, radius }: Enemy, id: BossId): void {
     const { slowTime, sparks, shake } = FEEL.bossDeath;
     this.slowLeft = slowTime;
     this.shake(shake);
-    this.effects.burst(x, y, 0, Math.PI, sparks, COLOR.boss);
+    this.effects.burst(x, y, 0, Math.PI, sparks, BOSS_COLOR[id]);
     this.effects.burst(x, y, 0, Math.PI, sparks, COLOR.bossTrim);
     for (const scale of [1, 1.8, 2.8]) this.effects.pop(x, y, radius * scale, COLOR.bossTrim);
     this.sfx.play('bossDeath');
@@ -304,6 +340,7 @@ export class GameScene extends Phaser.Scene {
     this.open(new MainMenu(loadBest(), {
       play: () => this.scene.restart({ play: true }),
       howTo: () => this.open(new HowToPlay(() => this.openMenu())),
+      codex: () => this.open(new Codex(() => this.openMenu())),
       settings: () => this.openSettings(() => this.openMenu()),
     }));
   }
@@ -318,12 +355,14 @@ export class GameScene extends Phaser.Scene {
 
   private pause(): void {
     if (!this.playing || this.screen || this.run.over) return;
+    const reopen = (): void => {
+      this.open(null);
+      this.pause();
+    };
     this.open(new PauseMenu(this.run.items.list(), {
       resume: () => this.open(null),
-      settings: () => this.openSettings(() => {
-        this.open(null);
-        this.pause();
-      }),
+      codex: () => this.open(new Codex(reopen)),
+      settings: () => this.openSettings(reopen),
       restart: () => this.scene.restart({ play: true }),
       quit: () => this.scene.restart({ play: false }),
     }));
@@ -340,10 +379,11 @@ export class GameScene extends Phaser.Scene {
 
   private openChest(item: ItemInfo): void {
     const { run } = this;
-    this.chestOpen = new ChestOpen(item, this.lastChest, () => this.sfx.play(`open${item.rarity}`), () => {
+    this.chestOpen = new ChestOpen(item, run.rewardTier, () => this.sfx.play(`open${item.rarity}`), () => {
       if (this.screen) return;
       this.closeCards();
       run.takeReward();
+      this.say(item.rarity === 'Legendary' ? 'legendary' : 'chest', this.time.now / 1000);
       this.applyVolumes();
     });
     this.applyVolumes();

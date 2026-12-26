@@ -1,13 +1,12 @@
-import { FEEL, xpToNext, type BossTier } from '../config/balance';
+import { FEEL, VOICE, xpToNext } from '../config/balance';
 import { RARITY_COLOR } from '../config/theme';
 import type { Enemy } from '../enemies/EnemySystem';
+import { BOSS_LORE, HERO } from '../lore/lore';
 import type { Run } from '../run/Run';
 import { el, uiRoot } from './dom';
 import { itemInfo } from '../items/items';
 import { percent, seconds, short } from './format';
 import { ITEM_ICON } from './icons';
-
-export const BOSS_NAME: Record<BossTier, string> = { mini: 'The Warden', major: 'The Crowned Warden' };
 
 export class Hud {
   private readonly root = el('div', 'hud', uiRoot());
@@ -37,6 +36,7 @@ export class Hud {
   private lastAbility = '';
   private lastBoss = '';
   private readonly bannerBox = el('div', 'banner', this.root);
+  private readonly speech = el('div', 'speech', this.root);
   private last = '';
 
   constructor(onPause: () => void) {
@@ -122,23 +122,36 @@ export class Hud {
   }
 
   private updateBoss(boss: Enemy | undefined): void {
-    const key = boss ? `${boss.boss!.tier},${Math.ceil(boss.health)}` : '';
+    const key = boss ? `${boss.boss!.id},${Math.ceil(boss.health)}` : '';
     if (key === this.lastBoss) return;
     this.lastBoss = key;
     this.boss.classList.toggle('show', Boolean(boss));
     if (!boss) return;
-    this.bossName.textContent = BOSS_NAME[boss.boss!.tier];
+    this.bossName.textContent = BOSS_LORE[boss.boss!.id].name;
     this.bossFill.style.transform = `scaleX(${boss.health / boss.maxHealth})`;
   }
 
-  banner(title: string, detail = '', boss = false): void {
-    this.bannerBox.classList.toggle('boss', boss);
+  /** A quote makes it a boss introduction, which stays up a little longer. */
+  banner(title: string, detail = '', quote = ''): void {
+    this.bannerBox.classList.toggle('boss', Boolean(quote));
     this.bannerBox.textContent = title;
     if (detail) el('small', '', this.bannerBox, detail);
-    this.bannerBox.style.setProperty('--time', `${FEEL.bannerTime}s`);
+    if (quote) el('small', '', this.bannerBox, quote);
+    this.bannerBox.style.setProperty('--time', `${quote ? FEEL.bossBannerTime : FEEL.bannerTime}s`);
     this.bannerBox.classList.remove('show');
     void this.bannerBox.offsetWidth; // Restarts the animation if one is still playing.
     this.bannerBox.classList.add('show');
+  }
+
+  /** One of Dot's lines, along the bottom and out of the way. */
+  say(line: string): void {
+    this.speech.replaceChildren();
+    el('b', '', this.speech, HERO.name.split(' ')[0]);
+    el('span', '', this.speech, line);
+    this.speech.style.setProperty('--time', `${VOICE.showTime}s`);
+    this.speech.classList.remove('show');
+    void this.speech.offsetWidth;
+    this.speech.classList.add('show');
   }
 
   show(visible: boolean): void {

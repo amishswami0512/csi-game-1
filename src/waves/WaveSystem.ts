@@ -1,4 +1,4 @@
-import { ARENA, BOSS, ENEMIES, WAVES, type BossTier, type EnemyKind } from '../config/balance';
+import { ARENA, BOSS, BOSS_ORDER, ENEMIES, WAVES, type BossId, type EnemyKind } from '../config/balance';
 import { rectSurface, type Rect, type Vec } from '../core/geometry';
 
 const KINDS = Object.keys(ENEMIES) as EnemyKind[];
@@ -6,9 +6,14 @@ const KINDS = Object.keys(ENEMIES) as EnemyKind[];
 export const waveSize = (wave: number): number => WAVES.baseCount + WAVES.countPerWave * wave;
 
 /** Which boss a wave brings. A major one takes the place of a mini-boss due on the same wave. */
-export function bossFor(wave: number): BossTier | null {
-  if (wave % BOSS.majorEvery === 0) return 'major';
-  return wave % BOSS.miniEvery === 0 ? 'mini' : null;
+export function bossFor(wave: number): BossId | null {
+  const { mini, major } = BOSS_ORDER;
+  const isMajor = (w: number): boolean => w % BOSS.majorEvery === 0;
+  if (isMajor(wave)) return major[(wave / BOSS.majorEvery - 1) % major.length]!;
+  if (wave % BOSS.miniEvery !== 0) return null;
+  let turn = 0;
+  for (let w = BOSS.miniEvery; w < wave; w += BOSS.miniEvery) if (!isMajor(w)) turn++;
+  return mini[turn % mini.length]!;
 }
 
 export function pickKind(wave: number, random: () => number): EnemyKind {
