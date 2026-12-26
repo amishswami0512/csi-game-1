@@ -1,4 +1,4 @@
-import { AUDIO } from '../config/balance';
+import { AUDIO, MUSIC } from '../config/balance';
 import { RECIPES, type SoundName } from './sounds';
 import { Synth } from './Synth';
 
@@ -6,6 +6,7 @@ import { Synth } from './Synth';
 export class Sfx {
   private ctx: AudioContext | null = null;
   private sfxBus!: GainNode;
+  private musicBus!: GainNode;
   private noise!: AudioBuffer;
   private voices = 0;
   private readonly lastPlayed = new Map<SoundName, number>();
@@ -26,6 +27,8 @@ export class Sfx {
     this.noise = makeNoise(ctx, 1);
     this.sfxBus = ctx.createGain();
     this.sfxBus.connect(master);
+    this.musicBus = ctx.createGain();
+    this.musicBus.connect(master);
     const reverb = ctx.createConvolver();
     reverb.buffer = makeRoom(ctx, AUDIO.reverb.time);
     const wet = ctx.createGain();
@@ -39,6 +42,22 @@ export class Sfx {
     };
     window.addEventListener('keydown', unlock);
     window.addEventListener('pointerdown', unlock);
+  }
+
+  /** The audio clock, or null while the browser keeps audio paused. */
+  get time(): number | null {
+    return this.ctx?.state === 'running' ? this.ctx.currentTime : null;
+  }
+
+  musicSynth(at: number): Synth {
+    return new Synth(this.ctx!, this.noise, this.musicBus, at);
+  }
+
+  setVolumes(effects: number, music: number, ducked: boolean): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.sfxBus.gain.setTargetAtTime(effects, now, 0.02);
+    this.musicBus.gain.setTargetAtTime(music * MUSIC.volume * (ducked ? MUSIC.duck : 1), now, 0.12);
   }
 
   /** (dx, dy) is where the sound is, relative to the player. It sets pan and loudness. */

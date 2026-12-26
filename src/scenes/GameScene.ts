@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { drawArena } from '../arena/ArenaView';
 import { OBSTACLES } from '../arena/layout';
+import { Music } from '../audio/Music';
 import { Sfx } from '../audio/Sfx';
 import { BulletView } from '../bullets/BulletView';
 import { ARENA, CAMERA, FEEL, SIM } from '../config/balance';
@@ -10,9 +11,13 @@ import type { Enemy } from '../enemies/EnemySystem';
 import { PlayerView } from '../player/PlayerView';
 import { loadBest, saveIfBest } from '../run/results';
 import { Run, type RunEvent } from '../run/Run';
+import { loadSettings, saveSettings } from '../run/settings';
+import { DebugPanel, debugEnabled } from '../ui/DebugPanel';
 import { GameOver } from '../ui/GameOver';
 import { BOSS_NAME, Hud } from '../ui/Hud';
 import { LevelUp } from '../ui/LevelUp';
+import { HowToPlay, MainMenu, PauseMenu, SettingsMenu } from '../ui/menus';
+import type { Screen } from '../ui/Screen';
 import { GemView } from '../xp/GemView';
 import { DEPTH } from './depth';
 import { Effects } from './Effects';
@@ -24,6 +29,13 @@ const MIN_AIM_DISTANCE = 2;
 
 export class GameScene extends Phaser.Scene {
   private readonly sfx = new Sfx();
+  private readonly music = new Music(this.sfx);
+  private readonly settings = loadSettings();
+  private debug: DebugPanel | null = null;
+  /** The menu on top, if any. The run stands still while there is one. */
+  private screen: Screen | null = null;
+  /** False on the main menu, before a run has begun. */
+  private playing = false;
   private run!: Run;
   private playerView!: PlayerView;
   private bulletView!: BulletView;
@@ -32,7 +44,6 @@ export class GameScene extends Phaser.Scene {
   private gemView!: GemView;
   private hud!: Hud;
   private levelUp: LevelUp | null = null;
-  private gameOver: GameOver | null = null;
   private keys!: MoveKeys;
   private cursor!: Phaser.GameObjects.Graphics;
   private pointerSeen = false;
@@ -42,6 +53,15 @@ export class GameScene extends Phaser.Scene {
 
   constructor() {
     super('game');
+    const onButton = (sound: 'uiHover' | 'uiClick') => (e: Event) => {
+      if (e.target instanceof Element && e.target.matches('.button, .pause')) this.sfx.play(sound);
+    };
+    document.addEventListener('pointerover', onButton('uiHover'));
+    document.addEventListener('click', onButton('uiClick'));
+  }
+
+  init(data: { play?: boolean }): void {
+    this.playing = data.play ?? false;
   }
 
   create(): void {
@@ -53,11 +73,17 @@ export class GameScene extends Phaser.Scene {
     this.enemyView = new EnemyView(this);
     this.gemView = new GemView(this);
     this.effects = new Effects(this);
-    this.hud = new Hud();
+    this.hud = new Hud(() => this.pause());
+    this.hud.show(this.playing);
+    if (this.playing && debugEnabled()) this.debug = new DebugPanel(() => this.run);
     this.cursor = this.drawCursor();
 
     this.keys = this.input.keyboard!.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D' }) as MoveKeys;
-    this.input.keyboard!.on('keydown-R', () => this.run.activateObservation());
+    this.input.keyboard!.on('keydown-R', () => {
+      if (this.playing && !this.screen) this.run.activateObservation();
+    });
+    this.input.keyboard!.on('keydown-ESC', () => (this.screen ? this.screen.onBack?.() : this.pause()));
+    this.game.events.on('blur', this.pause, this);
     this.slowLeft = 0;
     this.input.on('pointermove', () => (this.pointerSeen = true));
 
@@ -71,10 +97,14 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.fitCamera, this);
       this.hud.destroy();
+      this.game.events.off('blur', this.pause, this);
       this.closeCards();
-      this.gameOver?.destroy();
-      this.gameOver = null;
+      this.debug?.destroy();
+      this.debug = null;
+      this.open(null);
     });
+    if (!this.playing) this.openMenu();
+    this.applyVolumes();
   }
 
   override update(_time: number, deltaMs: number): void {
@@ -86,7 +116,8 @@ export class GameScene extends Phaser.Scene {
     const moveX = Number(keys.right.isDown) - Number(keys.left.isDown);
     const moveY = Number(keys.down.isDown) - Number(keys.up.isDown);
     this.updateAim();
-    for (let i = 0; i < slices; i++) run.step(dt / slices, moveX, moveY);
+    const running = this.playing && !this.screen;
+    for (let i = 0; running && i < slices; i++) run.step(dt / slices, moveX, moveY);
     const now = this.time.now / 1000;
     for (const event of run.events) this.show(event, now);
     run.events.length = 0;
@@ -100,6 +131,8 @@ export class GameScene extends Phaser.Scene {
     this.gemView.draw(run.gems.gems, now);
     this.effects.update(dt);
     this.hud.update(run);
+    this.music.mood = !this.playing ? 'menu' : run.foes.enemies.some((e) => e.boss) ? 'boss' : 'fight';
+    this.music.update();
   }
 
   /** Turns something that happened in the simulation into sound and visuals. */
@@ -146,8 +179,9 @@ export class GameScene extends Phaser.Scene {
       case 'playerHurt':
         this.playerView.hurt();
         effects.burst(event.x, event.y, event.angle, 1.3, FEEL.hitSparks, COLOR.danger);
-        effects.damageText(player.x, player.y - player.radius - 14, event.amount);
-        this.cameras.main.shake(FEEL.hitShake.duration * 1000, FEEL.hitShake.intensity);
+        effects.damageText(player.x, player.y - player.radius - 14, event.amount, event.own ? ' ricochet' : '');
+        hud.hurt();
+        this.shake(FEEL.hitShake);
         sfx.play(event.own ? 'selfHurt' : 'hurt');
         break;
       case 'dodged':
@@ -170,7 +204,7 @@ export class GameScene extends Phaser.Scene {
         sfx.play('bossIntro');
         break;
       case 'bossCrash':
-        this.cameras.main.shake(FEEL.chargeShake.duration * 1000, FEEL.chargeShake.intensity);
+        this.shake(FEEL.chargeShake);
         effects.burst(event.enemy.x, event.enemy.y, 0, Math.PI, FEEL.enemyDeathSparks, COLOR.wallTop);
         sfx.play('bossCrash');
         break;
@@ -206,7 +240,7 @@ export class GameScene extends Phaser.Scene {
   private bossDied({ x, y, radius }: Enemy): void {
     const { slowTime, sparks, shake } = FEEL.bossDeath;
     this.slowLeft = slowTime;
-    this.cameras.main.shake(shake.duration * 1000, shake.intensity);
+    this.shake(shake);
     this.effects.burst(x, y, 0, Math.PI, sparks, COLOR.boss);
     this.effects.burst(x, y, 0, Math.PI, sparks, COLOR.bossTrim);
     for (const scale of [1, 1.8, 2.8]) this.effects.pop(x, y, radius * scale, COLOR.bossTrim);
@@ -216,10 +250,57 @@ export class GameScene extends Phaser.Scene {
   private offerCards(): void {
     const { run } = this;
     this.levelUp = new LevelUp(run, (index) => {
+      if (this.screen) return;
       this.sfx.play('card');
       this.closeCards();
       run.pick(index);
+      this.applyVolumes();
     });
+    this.applyVolumes();
+  }
+
+  private open(screen: Screen | null): void {
+    this.screen?.destroy();
+    this.screen = screen;
+    this.applyVolumes();
+  }
+
+  private openMenu(): void {
+    this.open(new MainMenu(loadBest(), {
+      play: () => this.scene.restart({ play: true }),
+      howTo: () => this.open(new HowToPlay(() => this.openMenu())),
+      settings: () => this.openSettings(() => this.openMenu()),
+    }));
+  }
+
+  private openSettings(back: () => void): void {
+    const changed = (): void => {
+      saveSettings(this.settings);
+      this.applyVolumes();
+    };
+    this.open(new SettingsMenu(this.settings, changed, back));
+  }
+
+  private pause(): void {
+    if (!this.playing || this.screen || this.run.over) return;
+    this.open(new PauseMenu({
+      resume: () => this.open(null),
+      settings: () => this.openSettings(() => {
+        this.open(null);
+        this.pause();
+      }),
+      restart: () => this.scene.restart({ play: true }),
+      quit: () => this.scene.restart({ play: false }),
+    }));
+  }
+
+  private applyVolumes(): void {
+    const ducked = this.playing && Boolean(this.screen ?? this.levelUp);
+    this.sfx.setVolumes(this.settings.effects, this.settings.music, ducked);
+  }
+
+  private shake({ duration, intensity }: { duration: number; intensity: number }): void {
+    if (this.settings.shake) this.cameras.main.shake(duration * 1000, intensity);
   }
 
   private closeCards(): void {
@@ -234,9 +315,12 @@ export class GameScene extends Phaser.Scene {
     this.effects.pop(run.player.x, run.player.y, run.player.radius * 2, COLOR.player);
     this.sfx.play('gameOver');
     const result = run.result();
-    const isBest = saveIfBest(result);
+    const isBest = !run.debugUsed && saveIfBest(result);
     this.time.delayedCall(FEEL.gameOverDelay * 1000, () => {
-      this.gameOver = new GameOver(result, loadBest(), isBest, () => this.scene.restart());
+      this.open(new GameOver(result, loadBest(), isBest, {
+        restart: () => this.scene.restart({ play: true }),
+        quit: () => this.scene.restart({ play: false }),
+      }));
     });
   }
 
@@ -246,7 +330,7 @@ export class GameScene extends Phaser.Scene {
     const pointer = this.input.activePointer;
     const wx = cam.scrollX + cam.width / 2 + (pointer.x - cam.width / 2) / cam.zoom;
     const wy = cam.scrollY + cam.height / 2 + (pointer.y - cam.height / 2) / cam.zoom;
-    this.cursor.setPosition(wx, wy).setVisible(true);
+    this.cursor.setPosition(wx, wy).setVisible(!this.screen && !this.levelUp);
     const { player } = this.run;
     const dx = wx - player.x;
     const dy = wy - player.y;

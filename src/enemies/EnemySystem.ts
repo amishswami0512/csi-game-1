@@ -109,6 +109,10 @@ export class EnemySystem {
     return enemy;
   }
 
+  clear(): void {
+    this.enemies.length = this.shots.length = 0;
+  }
+
   removeDead(): void {
     let kept = 0;
     for (const e of this.enemies) if (e.health > 0) this.enemies[kept++] = e;

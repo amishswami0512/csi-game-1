@@ -172,6 +172,13 @@ export class EnemyView {
       if (e.boss) this.drawBossWarning(e, e.boss, image, time);
     }
     for (const s of shots) this.drawShot(s, time);
+    if (this.images.size > enemies.length) this.sweep(enemies);
+  }
+
+  /** Drops images whose enemy vanished without dying, as when debug mode clears the arena. */
+  private sweep(enemies: readonly Enemy[]): void {
+    const live = new Set(enemies);
+    for (const e of [...this.images.keys()]) if (!live.has(e)) this.remove(e);
   }
 
   private imageFor(e: Enemy): Phaser.GameObjects.Image {

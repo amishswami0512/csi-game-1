@@ -6,4 +6,5 @@ No third-party art or audio files are used.
 |---|---|---|
 | Arena, player, enemies, bullets, effects, cursor, icon | Drawn in code for this project | Original |
 | All sound effects (weapons, ricochet, hits, deaths, XP, cards, Observation, boss, waves, menus) | Synthesised in `src/audio/sounds.ts` | Original |
+| Music: one looping piece with menu, fight and boss versions | Composed and synthesised in `src/audio/Music.ts` | Original |
 | Phaser 3 (game engine) | https://phaser.io | MIT |

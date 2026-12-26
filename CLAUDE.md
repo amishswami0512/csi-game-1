@@ -2,12 +2,13 @@
 
 Full spec: `ricochet-survivors-prompt.md`. Build one phase at a time, commit, then wait for the user.
 
-**Current phase: 4 done (Observation and the boss). Next: phase 5 (menus, audio, polish, performance, debug mode).**
+**Current phase: 5 done (menus, audio, polish, debug mode). Next: phase 6 (production build, Vercel, README).**
 
 ## Commands
 - `npm run dev`: play at http://localhost:5173
 - `npm test`: unit tests plus soak test
 - `npm run typecheck`, `npm run build`
+- Debug controls: add `?debug=1` to the URL. Runs that use them never save a best score.
 
 ## Structure
 - `src/config/balance.ts`: every tunable number. `theme.ts`: colours.
@@ -16,12 +17,12 @@ Full spec: `ricochet-survivors-prompt.md`. Build one phase at a time, commit, th
 - `src/bullets/`: `BulletSystem.ts` (all bullet rules), `BulletView.ts`.
 - `src/cards/`: `rarity.ts` (odds, Luck, locks), `cards.ts` (rolling and applying). `src/xp/`: gems.
 - `src/weapons/Gun.ts`: fire timing, bursts, spin-up, spread. `src/player/`, `src/combat/damage.ts`.
-- `src/run/`: `Run.ts` (one whole run, no Phaser, emits `RunEvent`s), `results.ts` (score, best run).
+- `src/run/`: `Run.ts` (one whole run, no Phaser, emits `RunEvent`s), `results.ts` (score, best run), `settings.ts`.
 - `src/enemies/`: `EnemySystem.ts` (movement, contact, shots), `FlowField.ts` (pathing), `EnemyView.ts`.
 - `src/waves/WaveSystem.ts`: wave timing, enemy choice, spawn spots.
-- `src/ui/`: DOM overlay (`Hud.ts`, `LevelUp.ts`, `GameOver.ts`, `ui.css`).
+- `src/ui/`: DOM overlay (`Hud.ts`, `Screen.ts` base, `menus.ts`, `DebugPanel.ts`, `LevelUp.ts`, `GameOver.ts`, `ui.css`).
 - `src/abilities/Observation.ts`: dodge charges and cooldown. `src/boss/BossBrain.ts`: boss attacks.
-- `src/audio/`: `sounds.ts` (one recipe per sound), `Synth.ts` (building blocks), `Sfx.ts` (engine, limits).
+- `src/audio/`: `sounds.ts` (one recipe per sound), `Synth.ts` (building blocks), `Sfx.ts` (engine, limits), `Music.ts`.
 - `src/scenes/`: `GameScene.ts` (input, draws the run, plays its events), `Effects.ts`, `depth.ts` (draw order).
 
 ## Conventions

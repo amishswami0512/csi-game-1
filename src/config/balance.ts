@@ -278,6 +278,7 @@ export const FEEL = {
   enemyWobble: { angle: 0.12, hz: 1.6 },
   gameOverDelay: 0.8,
   bannerTime: 1.8,
+  lowHealth: 0.3,
   /** Cards ignore input for this long, so a stray click cannot pick one. */
   cardGuard: 0.3,
   gemPop: 6,
@@ -286,6 +287,16 @@ export const FEEL = {
   bossHitTone: 0.6,
   bossDeath: { slow: 0.22, slowTime: 0.9, sparks: 70, shake: { duration: 0.5, intensity: 0.012 } },
   chargeShake: { duration: 0.18, intensity: 0.007 },
+} as const;
+
+export const MUSIC = {
+  tempo: 116,
+  bossTempo: 134,
+  /** How far ahead notes are scheduled, in seconds. */
+  lookahead: 0.18,
+  volume: 0.5,
+  /** Volume while paused or choosing a card, as a fraction. */
+  duck: 0.35,
 } as const;
 
 /** gap: shortest time between two plays. key: always heard, even when the voice limit is reached. */

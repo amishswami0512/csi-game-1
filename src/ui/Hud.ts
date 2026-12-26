@@ -5,11 +5,11 @@ import type { Run } from '../run/Run';
 import { el, uiRoot } from './dom';
 import { percent, seconds, short } from './format';
 
-const LOW_HEALTH = 0.3;
 export const BOSS_NAME: Record<BossTier, string> = { mini: 'The Warden', major: 'The Crowned Warden' };
 
 export class Hud {
   private readonly root = el('div', 'hud', uiRoot());
+  private readonly vignette = el('div', 'vignette', this.root);
   private readonly health = el('div', 'health', this.root);
   private readonly track = el('div', 'health-track', this.health);
   private readonly lag = el('div', 'health-lag', this.track);
@@ -35,7 +35,11 @@ export class Hud {
   private readonly bannerBox = el('div', 'banner', this.root);
   private last = '';
 
-  constructor() {
+  constructor(onPause: () => void) {
+    const pause = el('button', 'pause', this.root);
+    pause.setAttribute('aria-label', 'Pause');
+    pause.tabIndex = -1;
+    pause.addEventListener('click', onPause);
     this.abilityState.before(el('span', 'ability-name', this.ability, 'Observation'));
   }
 
@@ -53,11 +57,12 @@ export class Hud {
 
     const part = p.health / p.maxHealth;
     this.fill.style.transform = this.lag.style.transform = `scaleX(${part})`;
-    this.health.classList.toggle('low', part <= LOW_HEALTH);
+    this.health.classList.toggle('low', part <= FEEL.lowHealth);
+    this.vignette.classList.toggle('low', part <= FEEL.lowHealth && part > 0);
     this.healthText.textContent = `${health} / ${p.maxHealth}`;
     this.level.textContent = `Level ${run.level}`;
     this.xpFill.style.transform = `scaleX(${Math.min(1, run.xp / xpToNext(run.level))})`;
-    this.kills.textContent = `${run.kills} kills`;
+    this.kills.textContent = `Kills ${run.kills}`;
     this.wave.textContent = run.waves.wave ? `Wave ${run.waves.wave}` : 'Get ready';
     if (run.enemiesLeft) el('small', '', this.wave, `${run.enemiesLeft} left`);
 
@@ -113,6 +118,17 @@ export class Hud {
     this.bannerBox.classList.remove('show');
     void this.bannerBox.offsetWidth; // Restarts the animation if one is still playing.
     this.bannerBox.classList.add('show');
+  }
+
+  show(visible: boolean): void {
+    this.root.style.display = visible ? '' : 'none';
+  }
+
+  /** Reddens the edges of the screen for a moment. */
+  hurt(): void {
+    this.vignette.classList.remove('hit');
+    void this.vignette.offsetWidth;
+    this.vignette.classList.add('hit');
   }
 
   destroy(): void {

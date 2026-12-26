@@ -38,10 +38,10 @@ export class Effects {
     this.pops.push({ x, y, radius, color, life: FEEL.popTime });
   }
 
-  damageText(x: number, y: number, amount: number): void {
+  damageText(x: number, y: number, amount: number, note = ''): void {
     const { size, rise, duration } = FEEL.damageText;
     const text = this.scene.add
-      .text(x, y, `-${Math.max(1, Math.round(amount))}`, {
+      .text(x, y, `-${Math.max(1, Math.round(amount))}${note}`, {
         fontFamily: FONT, fontSize: size, fontStyle: 'bold', color: '#ffffff', stroke: '#c22f1d', strokeThickness: 6,
       })
       .setOrigin(0.5)

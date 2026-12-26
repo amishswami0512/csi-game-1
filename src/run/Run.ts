@@ -40,6 +40,9 @@ export class Run {
   /** The three cards on offer. The run is paused until one is picked. */
   choice: readonly Card[] | null = null;
   kills = 0;
+  invincible = false;
+  /** Set once a debug control has been used. Such a run is never saved as the best. */
+  debugUsed = false;
   time = 0;
   damageDealt = 0;
   damageTaken = 0;
@@ -108,12 +111,33 @@ export class Run {
     if (!card) return;
     this.choice = null;
     if (card.type === 'weapon') {
-      this.weapon = card.weapon;
-      this.gun.reset();
+      this.equip(card.weapon);
     } else {
       applyCard(this.player, card.attribute);
     }
     this.checkLevel();
+  }
+
+  equip(weapon: WeaponStats): void {
+    this.weapon = weapon;
+    this.gun.reset();
+  }
+
+  /** Debug only. Gives or takes back the automatic bonuses, but offers no cards. */
+  setLevel(level: number): void {
+    const change = level - this.level;
+    const { player } = this;
+    this.level = level;
+    this.xp = 0;
+    player.maxHealth += LEVEL.maxHealth * change;
+    player.health = Math.min(player.maxHealth, player.health + Math.max(0, LEVEL.heal * change));
+    player.defense += LEVEL.defense * change;
+  }
+
+  /** Debug only. Clears the arena and starts the given wave. */
+  startWave(wave: number): void {
+    this.foes.clear();
+    this.waves.jumpTo(wave);
   }
 
   private checkLevel(): void {
@@ -240,7 +264,7 @@ export class Run {
   }
 
   private hurtPlayer(raw: number, x: number, y: number, angle: number, own = false): void {
-    if (this.over) return;
+    if (this.over || this.invincible) return;
     const amount = this.player.takeDamage(raw);
     this.damageTaken += amount;
     this.events.push({ type: 'playerHurt', x, y, angle, amount, own });

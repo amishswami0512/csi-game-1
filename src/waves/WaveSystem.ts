@@ -56,6 +56,14 @@ export class WaveSystem {
   private active = false;
   private timer: number = WAVES.firstDelay;
 
+  /** Debug only: makes this the next wave to start, almost at once. */
+  jumpTo(wave: number): void {
+    this.wave = wave - 1;
+    this.waiting = 0;
+    this.active = false;
+    this.timer = 0.1;
+  }
+
   update(dt: number, live: number): WaveTick {
     const tick: WaveTick = { started: false, cleared: false, spawns: 0 };
     this.timer -= dt;
