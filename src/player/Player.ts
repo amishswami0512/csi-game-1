@@ -15,6 +15,8 @@ export class Player {
   /** Extra fire rate and movement speed, as fractions. */
   dexterity = 0;
   moveBonus = 0;
+  /** Speed from items. Separate, because the attribute has its own cap. */
+  itemSpeed = 0;
   dodgeCharges: number = OBSERVATION.startCharges;
   dodgeCooldown: number = OBSERVATION.startCooldown;
   readonly radius: number = PLAYER.radius;
@@ -22,7 +24,7 @@ export class Player {
   constructor(private readonly obstacles: readonly Rect[]) {}
 
   get speed(): number {
-    return PLAYER.speed * (1 + this.moveBonus);
+    return PLAYER.speed * (1 + this.moveBonus + this.itemSpeed);
   }
 
   /** (ix, iy) is the raw key input, each -1, 0 or 1. */

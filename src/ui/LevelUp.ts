@@ -1,11 +1,11 @@
 import type { Attribute, Card } from '../cards/cards';
 import { applyCard } from '../cards/cards';
 import { FEEL, type WeaponStats } from '../config/balance';
-import { RARITY_COLOR } from '../config/theme';
 import type { Player } from '../player/Player';
 import type { Run } from '../run/Run';
 import { el, uiRoot } from './dom';
 import { percent, seconds, short } from './format';
+import { dress, stars } from './rarity';
 
 const ATTRIBUTE_TEXT: Record<Attribute, { name: string; about: string; read: (p: Player) => string }> = {
   maxHealth: { name: 'Max Health', about: 'More health, and heals you by the same amount', read: (p) => short(p.maxHealth) },
@@ -15,6 +15,10 @@ const ATTRIBUTE_TEXT: Record<Attribute, { name: string; about: string; read: (p:
   moveSpeed: { name: 'Movement Speed', about: 'Move faster', read: (p) => percent(p.moveBonus) },
   dodgeCharges: { name: 'Observation', about: 'One more dodge charge', read: (p) => `${p.dodgeCharges} charges` },
   dodgeCooldown: { name: 'Observation', about: 'Shorter cooldown', read: (p) => seconds(p.dodgeCooldown) },
+};
+
+const EMBLEM: Record<Attribute, string> = {
+  maxHealth: '♥', defense: '◆', luck: '♣', dexterity: '»', moveSpeed: '➤', dodgeCharges: '◉', dodgeCooldown: '◉',
 };
 
 const bulletsPerPull = (w: WeaponStats): number => w.pellets * w.burst * (w.rear ? 2 : 1);
@@ -76,8 +80,8 @@ export class LevelUp {
   }
 
   private fillWeapon(box: HTMLElement, weapon: WeaponStats, held: WeaponStats): void {
-    box.style.setProperty('--accent', RARITY_COLOR[weapon.rarity]);
-    el('span', 'card-kind', box, `${weapon.rarity} weapon`);
+    dress(box, weapon.rarity);
+    el('span', 'card-kind', box, `${stars(weapon.rarity)} ${weapon.rarity} weapon`);
     el('span', 'card-name', box, weapon.name);
     el('span', 'card-about', box, weapon === held ? 'You already have this' : weapon.note);
     const table = el('span', 'card-table', box);
@@ -93,6 +97,8 @@ export class LevelUp {
 
   private fillAttribute(box: HTMLElement, attribute: Attribute, player: Player): void {
     const { name, about, read } = ATTRIBUTE_TEXT[attribute];
+    box.classList.add('attribute');
+    el('span', 'card-emblem', box, EMBLEM[attribute]);
     el('span', 'card-kind', box, 'Attribute');
     el('span', 'card-name', box, name);
     el('span', 'card-about', box, about);

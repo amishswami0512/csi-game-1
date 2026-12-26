@@ -13,6 +13,7 @@ export class Effects {
   private readonly sparks: Spark[] = [];
   private readonly marks: Mark[] = [];
   private readonly pops: Pop[] = [];
+  private readonly waves: Pop[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(DEPTH.effects);
@@ -31,6 +32,11 @@ export class Effects {
   /** Lights up the stretch of wall a bullet bounced off. */
   bounceMark(x: number, y: number, nx: number, ny: number): void {
     this.marks.push({ x, y, nx, ny, life: FEEL.bounceMark.duration });
+  }
+
+  /** A ring that sweeps out from a point to a set distance. */
+  wave(x: number, y: number, radius: number, color: number): void {
+    this.waves.push({ x, y, radius, color, life: FEEL.tollTime });
   }
 
   /** An expanding ring where something died. */
@@ -58,6 +64,11 @@ export class Effects {
     prune(this.marks, dt);
     prune(this.sparks, dt);
     prune(this.pops, dt);
+    prune(this.waves, dt);
+    for (const w of this.waves) {
+      const k = w.life / FEEL.tollTime;
+      g.lineStyle(4 + 12 * k, w.color, k).strokeCircle(w.x, w.y, w.radius * (1 - k));
+    }
     for (const p of this.pops) {
       const k = p.life / FEEL.popTime;
       g.lineStyle(7 * k, p.color, k).strokeCircle(p.x, p.y, p.radius * (2 - k));

@@ -13,6 +13,8 @@ export interface Enemy {
   /** Set only for bosses. */
   readonly boss: BossState | null;
   readonly radius: number;
+  /** Underground: cannot be hit, touch the player or be seen. */
+  hidden: boolean;
   readonly maxHealth: number;
   readonly speed: number;
   readonly damage: number;
@@ -69,6 +71,8 @@ export function scaleForWave(base: Scaled, wave: number): Scaled {
 export class EnemySystem {
   readonly enemies: Enemy[] = [];
   readonly shots: EnemyShot[] = [];
+  /** Zombies this close to the player walk slower. Bosses do not. */
+  slow = { radius: 0, factor: 1 };
   private readonly flow: FlowField;
   /** Bosses are wide, so they path with more room around walls. */
   private readonly bossFlow: FlowField;
@@ -103,7 +107,7 @@ export class EnemySystem {
     spawnTime: number, x: number, y: number,
   ): Enemy {
     const enemy: Enemy = {
-      ...who, x, y, health, maxHealth: health, damage, speed, facing: 0, pushX: 0, pushY: 0,
+      ...who, x, y, health, maxHealth: health, damage, speed, facing: 0, hidden: false, pushX: 0, pushY: 0,
       spawnLeft: spawnTime, contactWait: 0,
       thinkWait: this.random() * ENEMY_AI.thinkTime, goalX: x, goalY: y,
       inPosition: false, shotWait: this.random() * RANGED.cooldown, windup: 0,
@@ -155,7 +159,8 @@ export class EnemySystem {
         this.brain.step(e, e.boss, player, dt, events);
         continue;
       }
-      this.walk(e, player, dt);
+      const slowed = Math.hypot(player.x - e.x, player.y - e.y) <= this.slow.radius;
+      this.walk(e, player, slowed ? dt * this.slow.factor : dt);
       if (e.kind === 'ranged') this.aim(e, player, dt, events);
     }
     const slide = Math.exp(-dt / KNOCKBACK_TIME);
@@ -168,7 +173,7 @@ export class EnemySystem {
     this.separate(player);
     for (const e of this.enemies) {
       e.contactWait -= dt;
-      if (e.spawnLeft > 0 || e.contactWait > 0) continue;
+      if (e.hidden || e.spawnLeft > 0 || e.contactWait > 0) continue;
       const reach = e.radius + player.radius + ENEMY_AI.contactReach;
       if (e.kind !== 'ranged' && Math.hypot(player.x - e.x, player.y - e.y) <= reach) {
         e.contactWait = ENEMY_AI.contactCooldown;

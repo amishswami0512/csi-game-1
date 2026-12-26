@@ -5,6 +5,8 @@ export class Observation {
   state: State = 'ready';
   charges = 0;
   cooldownLeft = 0;
+  /** Length of the current cooldown. */
+  cooldown = 0;
 
   get active(): boolean {
     return this.state === 'active';
@@ -23,7 +25,7 @@ export class Observation {
     this.charges--;
     if (this.charges <= 0) {
       this.state = 'cooldown';
-      this.cooldownLeft = cooldown;
+      this.cooldownLeft = this.cooldown = cooldown;
     }
     return true;
   }

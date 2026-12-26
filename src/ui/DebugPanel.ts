@@ -1,4 +1,5 @@
-import { WEAPONS } from '../config/balance';
+import { RARITIES, WEAPONS } from '../config/balance';
+import { ITEMS } from '../items/items';
 import type { Run } from '../run/Run';
 import { el, uiRoot } from './dom';
 
@@ -14,14 +15,15 @@ export class DebugPanel {
     this.number('Level', 1, (r, n) => r.setLevel(n));
     this.number('Wave', 1, (r, n) => r.startWave(n));
 
-    const row = el('label', '', this.root, 'Weapon');
-    const select = el('select', '', row);
-    for (const w of WEAPONS) el('option', '', select, w.name);
-    select.addEventListener('change', () => {
-      this.use((r) => r.equip(WEAPONS[select.selectedIndex]!));
-      select.blur();
-    });
+    this.number('Luck', 0, (r, n) => (r.player.luck = n));
+    this.choose('Weapon', WEAPONS.map((w) => w.name), (r, i) => r.equip(WEAPONS[i]!));
+    this.choose('Get item', ITEMS.map((x) => x.name), (r, i) => r.gain(ITEMS[i]!.id));
+    this.choose('Cards', RARITIES, (r, i) => r.offerCards(RARITIES[i]!));
 
+    this.action('Mini chest', (r) => r.dropChest(r.player.x + 90, r.player.y, 'mini'));
+    this.action('Major chest', (r) => r.dropChest(r.player.x + 90, r.player.y, 'major'));
+    this.action('Kill all', (r) => r.killAll());
+    this.action('Lose 20 health', (r) => r.hurt(20));
     this.action('Spawn mini-boss', (r) => r.spawnBoss('mini'));
     this.action('Spawn major boss', (r) => r.spawnBoss('major'));
 
@@ -44,18 +46,31 @@ export class DebugPanel {
     action(run);
   }
 
+  /** A list that acts as soon as something is picked, then resets, so the same choice can be made twice. */
+  private choose(name: string, options: readonly string[], apply: (run: Run, index: number) => void): void {
+    const row = el('label', '', this.root, name);
+    const select = el('select', '', row);
+    for (const text of ['Pick', ...options]) el('option', '', select, text);
+    select.addEventListener('change', () => {
+      const index = select.selectedIndex - 1;
+      if (index >= 0) this.use((r) => apply(r, index));
+      select.selectedIndex = 0;
+      select.blur();
+    });
+  }
+
   private number(name: string, value: number, apply: (run: Run, n: number) => void): void {
     const form = el('form', '', this.root);
     const label = el('label', '', form, name);
     const input = el('input', '', label);
-    Object.assign(input, { type: 'number', min: '1', max: '99', value: String(value) });
+    Object.assign(input, { type: 'number', min: String(Math.min(1, value)), max: '99', value: String(value) });
     input.addEventListener('focus', () => input.select());
     // Out-of-range numbers are clamped below instead of being refused.
     form.noValidate = true;
     el('button', '', form, 'Set');
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      this.use((r) => apply(r, Math.max(1, Math.min(99, Math.floor(Number(input.value)) || 1))));
+      this.use((r) => apply(r, Math.max(Math.min(1, value), Math.min(99, Math.floor(Number(input.value)) || value))));
       // Give the keyboard back to the game.
       (document.activeElement as HTMLElement | null)?.blur();
     });

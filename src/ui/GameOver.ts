@@ -1,6 +1,8 @@
 import type { RunResult } from '../run/results';
 import { el } from './dom';
 import { percent, seconds, time, whole } from './format';
+import type { ItemId } from '../items/items';
+import { itemChip } from './itemChip';
 import { Screen } from './Screen';
 
 export class GameOver extends Screen {
@@ -25,6 +27,10 @@ export class GameOver extends Screen {
       const row = el('div', '', stats);
       el('dt', '', row, name);
       el('dd', '', row, value);
+    }
+    if (result.items.length > 0) {
+      const row = el('div', 'item-row', this.panel);
+      for (const { id, count } of result.items) itemChip(row, id as ItemId, count);
     }
     this.button('Play again', on.restart);
     this.button('Main menu', on.quit, true);

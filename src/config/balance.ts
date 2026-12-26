@@ -167,6 +167,8 @@ export const GEMS = {
   pullRadius: 120,
   pullAccel: 1500,
   maxSpeed: 900,
+  /** Speed at which gems set off when a wave ends. */
+  waveEndSpeed: 200,
   /** Beyond this many, the oldest gem is folded into the newest so nothing is lost. */
   maxCount: 300,
 } as const;
@@ -180,6 +182,32 @@ export const ATTRIBUTES = {
   moveSpeed: { step: 0.06, cap: 0.48 },
   dodgeCharges: { step: 1, cap: 10 },
   dodgeCooldown: { step: 0.5, cap: 2 },
+} as const;
+
+/** Item effects, per copy owned. `max` is how many copies can drop. */
+export const ITEM = {
+  corkVest: { max: Infinity, ownDamage: 0.92 },
+  lodestone: { max: Infinity, pickup: 0.25 },
+  barleySugar: { max: 5, waveHeal: 0.08 },
+  luckyRivet: { max: Infinity, luck: 3 },
+  redThimble: { max: 4, healPerKill: 0.5 },
+  springHeel: { max: 3, speed: 0.08 },
+  dampFog: { max: 2, slow: 0.2, radius: 220 },
+  tuningPin: { max: 2, cooldown: 0.75 },
+  thornCuff: { max: 3, damage: 45, knockback: 420 },
+  spareHeartbeat: { max: 2, revive: 0.4 },
+  paddedWalls: { max: 2, ownDamage: 0.6 },
+  oldGrudge: { max: 3, damage: 0.2 },
+  stoppedClock: { max: 1, below: 0.4, freeze: 3, recharge: 30 },
+  bellClapper: { max: 2, kills: 40, damage: 120, radius: 520 },
+} as const;
+
+export const CHEST = {
+  radius: 24,
+  /** Chests cannot be opened until this long after landing, so nobody opens one mid-swing. */
+  settle: 0.6,
+  /** Shaking before the lid opens. */
+  openTime: 0.9,
 } as const;
 
 export const OBSERVATION = { startCharges: 5, startCooldown: 5 } as const;
@@ -323,6 +351,8 @@ export const FEEL = {
   /** Cards ignore input for this long, so a stray click cannot pick one. */
   cardGuard: 0.3,
   gemPop: 6,
+  tollTime: 0.5,
+  chestPointer: 46,
   dodge: { slide: 26, time: 0.22, ghosts: 3, ghostTime: 0.32 },
   aura: { radius: 30, spin: 1.6 },
   bossHitTone: 0.6,
@@ -366,6 +396,10 @@ export const AUDIO = {
     bossIntro: sound(0.62, 0, true), bossWarn: sound(0.45, 0, true), bossCharge: sound(0.6, 0, true),
     bossRing: sound(0.55, 0, true), bossSummon: sound(1, 0, true), bossCrash: sound(0.6, 0, true),
     bossDeath: sound(0.55, 0, true),
+    chestDrop: sound(0.5, 0, true), chestShake: sound(0.4, 0, true),
+    openCommon: sound(0.45, 0, true), openUncommon: sound(0.45, 0, true), openRare: sound(0.5, 0, true),
+    openEpic: sound(0.5, 0, true), openLegendary: sound(0.6, 0, true),
+    crystal: sound(0.5, 0, true), timeStop: sound(0.6, 0, true), toll: sound(0.6, 0, true), revive: sound(0.6, 0, true),
     waveStart: sound(0.4, 0, true), waveClear: sound(0.4, 0, true), gameOver: sound(0.6, 0, true),
     uiHover: sound(0.12, 0.03), uiClick: sound(0.35, 0, true),
   },

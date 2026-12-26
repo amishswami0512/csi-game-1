@@ -154,7 +154,7 @@ describe('levelling', () => {
     gems.drop(500, 0, 5);
     gems.drop(100, 0, 6);
     let got = 0;
-    for (let i = 0; i < 240; i++) got += gems.step(1 / 120, { x: 0, y: 0, radius: 16 });
+    for (let i = 0; i < 240; i++) got += gems.step(1 / 120, { x: 0, y: 0, radius: 16 }).xp;
     expect(got).toBe(6);
     expect(gems.gems).toHaveLength(1);
     for (let i = 0; i < 1000; i++) gems.drop(9000, 0, 1);

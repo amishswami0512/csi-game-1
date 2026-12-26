@@ -12,6 +12,8 @@ export interface RunResult {
   damageDealt: number;
   damageTaken: number;
   weapon: string;
+  /** Item ids and how many of each. */
+  items: { id: string; count: number }[];
   attributes: {
     maxHealth: number;
     defense: number;

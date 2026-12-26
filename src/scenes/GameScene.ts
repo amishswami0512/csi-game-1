@@ -4,16 +4,19 @@ import { OBSTACLES } from '../arena/layout';
 import { Music } from '../audio/Music';
 import { Sfx } from '../audio/Sfx';
 import { BulletView } from '../bullets/BulletView';
-import { ARENA, CAMERA, FEEL, SIM } from '../config/balance';
+import { ARENA, CAMERA, FEEL, SIM, type BossTier } from '../config/balance';
 import { COLOR } from '../config/theme';
 import { EnemyView } from '../enemies/EnemyView';
 import type { Enemy } from '../enemies/EnemySystem';
+import { ChestView } from '../items/ChestView';
+import type { ItemInfo } from '../items/items';
 import { PlayerView } from '../player/PlayerView';
 import { loadBest, saveIfBest } from '../run/results';
 import { Run, type RunEvent } from '../run/Run';
 import { loadSettings, saveSettings } from '../run/settings';
 import { DebugPanel, debugEnabled } from '../ui/DebugPanel';
 import { GameOver } from '../ui/GameOver';
+import { ChestOpen } from '../ui/ChestOpen';
 import { BOSS_NAME, Hud } from '../ui/Hud';
 import { LevelUp } from '../ui/LevelUp';
 import { HowToPlay, MainMenu, PauseMenu, SettingsMenu } from '../ui/menus';
@@ -42,6 +45,9 @@ export class GameScene extends Phaser.Scene {
   private enemyView!: EnemyView;
   private effects!: Effects;
   private gemView!: GemView;
+  private chestView!: ChestView;
+  private chestOpen: ChestOpen | null = null;
+  private lastChest: BossTier = 'mini';
   private hud!: Hud;
   private levelUp: LevelUp | null = null;
   private keys!: MoveKeys;
@@ -72,6 +78,7 @@ export class GameScene extends Phaser.Scene {
     this.bulletView = new BulletView(this);
     this.enemyView = new EnemyView(this);
     this.gemView = new GemView(this);
+    this.chestView = new ChestView(this);
     this.effects = new Effects(this);
     this.hud = new Hud(() => this.pause());
     this.hud.show(this.playing);
@@ -121,7 +128,8 @@ export class GameScene extends Phaser.Scene {
     const now = this.time.now / 1000;
     for (const event of run.events) this.show(event, now);
     run.events.length = 0;
-    if (run.choice && !this.levelUp) this.offerCards();
+    if (run.reward && !this.chestOpen) this.openChest(run.reward);
+    else if (run.choice && !run.reward && !this.levelUp) this.offerCards();
 
     this.updateCamera(dt);
     this.updateAim();
@@ -129,6 +137,8 @@ export class GameScene extends Phaser.Scene {
     this.enemyView.draw(run.foes.enemies, run.foes.shots, now);
     this.bulletView.draw(run.bullets.bullets, now);
     this.gemView.draw(run.gems.gems, now);
+    if (run.chests[0]) this.lastChest = run.chests[0].tier;
+    this.chestView.draw(run.chests, now);
     this.effects.update(dt);
     this.hud.update(run);
     this.music.mood = !this.playing ? 'menu' : run.foes.enemies.some((e) => e.boss) ? 'boss' : 'fight';
@@ -216,11 +226,36 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'gem':
         effects.burst(player.x, player.y, 0, Math.PI, FEEL.gemPop, COLOR.gem);
-        sfx.play('gem');
+        if (event.big) effects.wave(player.x, player.y, 140, COLOR.crystal);
+        sfx.play(event.big ? 'crystal' : 'gem');
         break;
       case 'levelUp':
         effects.pop(player.x, player.y, player.radius * 2.5, COLOR.gem);
         sfx.play('levelUp');
+        break;
+      case 'chestDropped':
+        effects.pop(event.x, event.y, 40, COLOR.bossTrim);
+        sfx.play('chestDrop');
+        break;
+      case 'chestTouched':
+        sfx.play('chestShake');
+        break;
+      case 'timeStopped':
+        effects.wave(player.x, player.y, 900, COLOR.white);
+        hud.banner('Time stops');
+        sfx.play('timeStop');
+        break;
+      case 'timeResumed':
+        effects.pop(player.x, player.y, 60, COLOR.white);
+        break;
+      case 'toll':
+        effects.wave(player.x, player.y, event.radius, COLOR.bossTrim);
+        sfx.play('toll');
+        break;
+      case 'revived':
+        effects.wave(player.x, player.y, 200, COLOR.safe);
+        hud.banner('Second wind', 'Spare Heartbeat used');
+        sfx.play('revive');
         break;
       case 'waveStarted':
         hud.banner(`Wave ${event.wave}`);
@@ -283,7 +318,7 @@ export class GameScene extends Phaser.Scene {
 
   private pause(): void {
     if (!this.playing || this.screen || this.run.over) return;
-    this.open(new PauseMenu({
+    this.open(new PauseMenu(this.run.items.list(), {
       resume: () => this.open(null),
       settings: () => this.openSettings(() => {
         this.open(null);
@@ -295,7 +330,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private applyVolumes(): void {
-    const ducked = this.playing && Boolean(this.screen ?? this.levelUp);
+    const ducked = this.playing && Boolean(this.screen ?? this.levelUp ?? this.chestOpen);
     this.sfx.setVolumes(this.settings.effects, this.settings.music, ducked);
   }
 
@@ -303,9 +338,22 @@ export class GameScene extends Phaser.Scene {
     if (this.settings.shake) this.cameras.main.shake(duration * 1000, intensity);
   }
 
+  private openChest(item: ItemInfo): void {
+    const { run } = this;
+    this.chestOpen = new ChestOpen(item, this.lastChest, () => this.sfx.play(`open${item.rarity}`), () => {
+      if (this.screen) return;
+      this.closeCards();
+      run.takeReward();
+      this.applyVolumes();
+    });
+    this.applyVolumes();
+  }
+
   private closeCards(): void {
     this.levelUp?.destroy();
     this.levelUp = null;
+    this.chestOpen?.destroy();
+    this.chestOpen = null;
   }
 
   private die(): void {
@@ -330,7 +378,7 @@ export class GameScene extends Phaser.Scene {
     const pointer = this.input.activePointer;
     const wx = cam.scrollX + cam.width / 2 + (pointer.x - cam.width / 2) / cam.zoom;
     const wy = cam.scrollY + cam.height / 2 + (pointer.y - cam.height / 2) / cam.zoom;
-    this.cursor.setPosition(wx, wy).setVisible(!this.screen && !this.levelUp);
+    this.cursor.setPosition(wx, wy).setVisible(!this.screen && !this.levelUp && !this.chestOpen);
     const { player } = this.run;
     const dx = wx - player.x;
     const dy = wy - player.y;

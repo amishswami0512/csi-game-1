@@ -27,6 +27,9 @@ export const COLOR = {
   enemyShot: 0xff7ad9,
   gem: 0xc6f04f,
   gemDark: 0x7fae1f,
+  crystal: 0xff5fc0,
+  crystalDark: 0xc42b8d,
+  crystalLight: 0xffd3ef,
   outline: 0x0f232c,
   white: 0xffffff,
 } as const;
@@ -40,3 +43,5 @@ export const RARITY_COLOR: Record<Rarity, string> = {
   Epic: '#c78bff',
   Legendary: '#ffb52e',
 };
+
+export const toNumber = (hex: string): number => parseInt(hex.slice(1), 16);

@@ -3,7 +3,9 @@ import { RARITY_COLOR } from '../config/theme';
 import type { Enemy } from '../enemies/EnemySystem';
 import type { Run } from '../run/Run';
 import { el, uiRoot } from './dom';
+import { itemInfo } from '../items/items';
 import { percent, seconds, short } from './format';
+import { ITEM_ICON } from './icons';
 
 export const BOSS_NAME: Record<BossTier, string> = { mini: 'The Warden', major: 'The Crowned Warden' };
 
@@ -23,6 +25,8 @@ export class Hud {
   private readonly corner = el('div', 'hud-corner', this.root);
   private readonly weapon = el('div', 'hud-weapon', this.corner);
   private readonly attributes = el('div', 'hud-attributes', this.corner);
+  private readonly items = el('div', 'hud-items', this.root);
+  private lastItems = '';
   private readonly ability = el('div', 'ability', this.root);
   private readonly abilityKey = el('span', 'ability-key', this.ability, 'R');
   private readonly abilityState = el('span', 'ability-state', this.ability);
@@ -45,12 +49,14 @@ export class Hud {
 
   update(run: Run): void {
     this.updateAbility(run);
+    this.updateItems(run);
+    this.root.classList.toggle('frozen', run.frozen > 0);
     this.updateBoss(run.foes.enemies.find((e) => e.boss));
     const { player: p, weapon } = run;
     const health = Math.ceil(p.health);
     const state = [
       health, p.maxHealth, run.waves.wave, run.enemiesLeft, run.kills, run.level, run.xp,
-      weapon.name, p.defense, p.luck, p.dexterity, p.moveBonus,
+      weapon.name, p.defense, p.luck, p.dexterity, p.moveBonus, p.itemSpeed,
     ].join();
     if (state === this.last) return;
     this.last = state;
@@ -72,7 +78,7 @@ export class Hud {
     this.attributes.replaceChildren();
     const rows = [
       ['Defense', short(p.defense)], ['Luck', short(p.luck)],
-      ['Fire rate', percent(p.dexterity)], ['Speed', percent(p.moveBonus)],
+      ['Fire rate', percent(p.dexterity)], ['Speed', percent(p.moveBonus + p.itemSpeed)],
     ] as const;
     for (const [name, value] of rows) {
       const item = el('span', '', this.attributes, `${name} `);
@@ -95,9 +101,24 @@ export class Hud {
       for (let i = 0; i < total; i++) el('i', '', this.pips);
     }
     [...this.pips.children].forEach((pip, i) => pip.classList.toggle('on', i < charges));
-    const { dodgeCooldown } = run.player;
-    const ready = state === 'cooldown' ? 1 - cooldownLeft / dodgeCooldown : 1;
+    const ready = state === 'cooldown' ? 1 - cooldownLeft / run.observation.cooldown : 1;
     this.abilityKey.style.setProperty('--fill', `${Math.max(0, ready) * 100}%`);
+  }
+
+  private updateItems(run: Run): void {
+    const owned = run.items.list();
+    const waiting = run.clockWait > 0;
+    const key = JSON.stringify([owned, waiting]);
+    if (key === this.lastItems) return;
+    this.lastItems = key;
+    this.items.replaceChildren();
+    for (const { id, count } of owned) {
+      const box = el('span', 'hud-item', this.items);
+      box.style.setProperty('--accent', RARITY_COLOR[itemInfo(id).rarity]);
+      box.innerHTML = ITEM_ICON[id];
+      box.classList.toggle('waiting', id === 'stoppedClock' && waiting);
+      if (count > 1) el('b', '', box, String(count));
+    }
   }
 
   private updateBoss(boss: Enemy | undefined): void {

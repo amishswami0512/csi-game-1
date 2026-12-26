@@ -2,6 +2,8 @@ import type { RunResult } from '../run/results';
 import type { Settings } from '../run/settings';
 import { el } from './dom';
 import { time, whole } from './format';
+import { itemInfo, type ItemId } from '../items/items';
+import { itemChip } from './itemChip';
 import { Screen } from './Screen';
 
 /** The game's idea in one line: out safe, back dangerous. */
@@ -78,11 +80,18 @@ export class SettingsMenu extends Screen {
 }
 
 export class PauseMenu extends Screen {
-  constructor(on: { resume: () => void; settings: () => void; restart: () => void; quit: () => void }) {
+  constructor(items: readonly { id: ItemId; count: number }[], on: { resume: () => void; settings: () => void; restart: () => void; quit: () => void }) {
     super('Paused', on.resume);
     this.button('Resume', on.resume);
     this.button('Settings', on.settings, true);
     this.button('Restart', on.restart, true);
     this.button('Main menu', on.quit, true);
+    if (items.length > 0) {
+      const list = el('div', 'item-list', this.panel);
+      for (const { id, count } of items) {
+        const row = itemChip(list, id, count);
+        el('small', 'muted', row, itemInfo(id).about);
+      }
+    }
   }
 }

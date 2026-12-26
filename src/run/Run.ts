@@ -1,9 +1,10 @@
 import { BulletSystem, type BulletEvent } from '../bullets/BulletSystem';
 import { Observation } from '../abilities/Observation';
 import { applyCard, rollCards, type Card } from '../cards/cards';
-import { BOSS, BULLET_AI, ENEMIES, LEVEL, PISTOL, PLAYER, WAVES, xpToNext, type BossTier, type WeaponStats } from '../config/balance';
+import { BOSS, BULLET_AI, CHEST, ENEMIES, GEMS, ITEM, LEVEL, PISTOL, PLAYER, WAVES, WEAPONS, xpToNext, type BossTier, type Rarity, type WeaponStats } from '../config/balance';
 import type { Rect } from '../core/geometry';
 import { EnemySystem, type Enemy, type EnemyEvent } from '../enemies/EnemySystem';
+import { Inventory, rollItem, type ItemId, type ItemInfo } from '../items/items';
 import { Player } from '../player/Player';
 import { bossFor, pickKind, pickSpawn, WaveSystem } from '../waves/WaveSystem';
 import { aimPellets, Gun } from '../weapons/Gun';
@@ -20,9 +21,19 @@ export type RunEvent =
   | { type: 'bossWarn' | 'bossCharge' | 'bossRing' | 'bossSummon' | 'bossCrash'; enemy: Enemy }
   | { type: 'enemyHit' | 'enemyDied'; enemy: Enemy; x: number; y: number; angle: number }
   | { type: 'enemyShot' | 'enemyShotBroke'; x: number; y: number }
-  | { type: 'gem'; value: number }
+  | { type: 'gem'; value: number; big: boolean }
+  | { type: 'chestDropped' | 'chestTouched'; x: number; y: number }
+  | { type: 'timeStopped' | 'timeResumed' | 'revived' }
+  | { type: 'toll'; radius: number }
   | { type: 'levelUp'; level: number }
   | { type: 'waveStarted' | 'waveCleared'; wave: number };
+
+export interface Chest {
+  readonly x: number;
+  readonly y: number;
+  readonly tier: BossTier;
+  age: number;
+}
 
 /** One complete run from spawn to death. Pure simulation: it reports events and draws nothing. */
 export class Run {
@@ -39,6 +50,14 @@ export class Run {
   xp = 0;
   /** The three cards on offer. The run is paused until one is picked. */
   choice: readonly Card[] | null = null;
+  readonly items = new Inventory();
+  readonly chests: Chest[] = [];
+  /** The item from the chest being opened. The run is paused until it is taken. */
+  reward: ItemInfo | null = null;
+  /** Seconds of stopped time left, and until the Stopped Clock works again. */
+  frozen = 0;
+  clockWait = 0;
+  private tollCount = 0;
   kills = 0;
   invincible = false;
   /** Set once a debug control has been used. Such a run is never saved as the best. */
@@ -66,13 +85,17 @@ export class Run {
   }
 
   step(dt: number, moveX: number, moveY: number): void {
-    if (this.over || this.choice) return;
+    if (this.over || this.choice || this.reward) return;
     this.time += dt;
     const { player, foes } = this;
     player.step(dt, moveX, moveY);
     if (this.observation.update(dt, player.dodgeCharges)) this.events.push({ type: 'observationReady' });
-    this.stepWave(dt);
-    foes.step(dt, player, this.enemyEvents, this.dodge);
+    this.stepClock(dt);
+    if (this.frozen <= 0) {
+      this.stepWave(dt);
+      foes.slow = this.items.slow;
+      foes.step(dt, player, this.enemyEvents, this.dodge);
+    }
     this.bullets.step(dt, player, foes.enemies, this.bulletEvents);
     for (const b of this.bullets.bullets) {
       if (b.pull > 0) foes.drag(b.x, b.y, BULLET_AI.pullRange, b.pull * dt);
@@ -80,18 +103,20 @@ export class Run {
     this.fire(dt);
     this.resolveBullets();
     this.resolveEnemies();
+    if (!this.over) this.tollBell();
     foes.removeDead();
-    const gained = this.gems.step(dt, player);
-    if (gained > 0) {
-      this.xp += gained;
-      this.events.push({ type: 'gem', value: gained });
+    const { xp, big } = this.gems.step(dt, player, GEMS.pullRadius * this.items.pickup);
+    if (xp > 0) {
+      this.xp += xp;
+      this.events.push({ type: 'gem', value: xp, big });
     }
+    this.stepChests(dt);
     this.checkLevel();
   }
 
   /** The R key. Does nothing while it is already active or cooling down. */
   activateObservation(): void {
-    if (this.over || this.choice) return;
+    if (this.over || this.choice || this.reward) return;
     if (this.observation.activate(this.player.dodgeCharges)) this.events.push({ type: 'observationOn' });
   }
 
@@ -102,7 +127,7 @@ export class Run {
   }
 
   private readonly dodge = (dx: number, dy: number): boolean => {
-    if (!this.observation.tryDodge(this.player.dodgeCooldown)) return false;
+    if (!this.observation.tryDodge(this.player.dodgeCooldown * this.items.cooldown)) return false;
     this.events.push({ type: 'dodged', dx, dy });
     if (!this.observation.active) this.events.push({ type: 'observationOff' });
     return true;
@@ -121,6 +146,59 @@ export class Run {
     this.checkLevel();
   }
 
+  /** Closes an opened chest and keeps what was in it. */
+  takeReward(): void {
+    const item = this.reward;
+    if (!item) return;
+    this.reward = null;
+    this.gain(item.id);
+  }
+
+  gain(id: ItemId): void {
+    this.items.add(id);
+    if (id === 'luckyRivet') this.player.luck += ITEM.luckyRivet.luck;
+    if (id === 'springHeel') this.player.itemSpeed += ITEM.springHeel.speed;
+  }
+
+  dropChest(x: number, y: number, tier: BossTier): void {
+    this.chests.push({ x, y, tier, age: 0 });
+    this.events.push({ type: 'chestDropped', x, y });
+  }
+
+  private stepChests(dt: number): void {
+    const { player } = this;
+    for (const chest of this.chests) {
+      chest.age += dt;
+      const near = Math.hypot(chest.x - player.x, chest.y - player.y) <= CHEST.radius + player.radius;
+      if (this.over || this.reward || chest.age < CHEST.settle || !near) continue;
+      this.chests.splice(this.chests.indexOf(chest), 1);
+      this.reward = rollItem(chest.tier, player.luck, this.items, this.random);
+      this.events.push({ type: 'chestTouched', x: chest.x, y: chest.y });
+      return;
+    }
+  }
+
+  private stepClock(dt: number): void {
+    this.clockWait = Math.max(0, this.clockWait - dt);
+    if (this.frozen <= 0) return;
+    this.frozen -= dt;
+    if (this.frozen <= 0) this.events.push({ type: 'timeResumed' });
+  }
+
+  /** The Stolen Clapper. Kills made by a toll count towards the next one. */
+  private tollBell(): void {
+    const copies = this.items.count('bellClapper');
+    const { kills, damage, radius } = ITEM.bellClapper;
+    if (copies === 0 || this.tollCount < kills) return;
+    this.tollCount -= kills;
+    this.events.push({ type: 'toll', radius });
+    const { x, y } = this.player;
+    for (const e of [...this.foes.enemies]) {
+      const angle = Math.atan2(e.y - y, e.x - x);
+      if (!e.hidden && Math.hypot(e.x - x, e.y - y) <= radius) this.damageEnemy(e, damage * copies, e.x, e.y, angle);
+    }
+  }
+
   equip(weapon: WeaponStats): void {
     this.weapon = weapon;
     this.gun.reset();
@@ -135,6 +213,25 @@ export class Run {
     player.maxHealth += LEVEL.maxHealth * change;
     player.health = Math.min(player.maxHealth, player.health + Math.max(0, LEVEL.heal * change));
     player.defense += LEVEL.defense * change;
+  }
+
+  /** Debug only. Shows level-up cards now, with a weapon of the given rarity. */
+  offerCards(rarity: Rarity): void {
+    if (this.over || this.choice || this.reward) return;
+    const pool = WEAPONS.filter((w) => w.rarity === rarity);
+    const weapon = pool[Math.floor(this.random() * pool.length)]!;
+    this.choice = [{ type: 'weapon', weapon }, ...rollCards(this.player, this.level, this.random).slice(1)];
+  }
+
+  /** Debug only. Kills everything on the map, bosses included, with their usual drops. */
+  killAll(): void {
+    for (const e of [...this.foes.enemies]) this.damageEnemy(e, Infinity, e.x, e.y, 0);
+    this.foes.removeDead();
+  }
+
+  /** Debug only. */
+  hurt(amount: number): void {
+    this.hurtPlayer(amount, this.player.x, this.player.y, 0);
   }
 
   /** Debug only. Clears the arena and starts the given wave. */
@@ -166,6 +263,7 @@ export class Run {
       damageDealt: this.damageDealt,
       damageTaken: this.damageTaken,
       weapon: this.weapon.name,
+      items: this.items.list(),
       attributes: {
         maxHealth: player.maxHealth,
         defense: player.defense,
@@ -192,7 +290,8 @@ export class Run {
       this.foes.spawn(kind, waves.wave, at.x, at.y);
     }
     if (tick.cleared) {
-      player.heal((player.maxHealth - player.health) * WAVES.clearHeal);
+      player.heal((player.maxHealth - player.health) * (WAVES.clearHeal + this.items.waveHeal));
+      this.gems.pullAll();
       this.events.push({ type: 'waveCleared', wave: waves.wave });
     }
   }
@@ -220,19 +319,25 @@ export class Run {
       } else if (event.type === 'hitPlayer') {
         this.hurtPlayer(damage, x, y, Math.atan2(-dy, -dx), true);
       } else if (event.type === 'hitEnemy' && event.enemy.health > 0) {
-        const { enemy } = event;
-        this.damageDealt += Math.min(enemy.health, damage);
-        enemy.health -= damage;
-        this.foes.knock(enemy, dx, dy, event.knockback);
-        const died = enemy.health <= 0;
-        if (died) {
-          this.kills++;
-          this.dropLoot(enemy);
-        }
-        this.events.push({ type: died ? 'enemyDied' : 'enemyHit', enemy, x, y, angle: Math.atan2(dy, dx) });
+        this.foes.knock(event.enemy, dx, dy, event.knockback);
+        this.damageEnemy(event.enemy, damage * this.items.damage, x, y, Math.atan2(dy, dx));
       }
     }
     this.bulletEvents.length = 0;
+  }
+
+  private damageEnemy(enemy: Enemy, damage: number, x: number, y: number, angle: number): void {
+    if (enemy.health <= 0) return;
+    this.damageDealt += Math.min(enemy.health, damage);
+    enemy.health -= damage;
+    const died = enemy.health <= 0;
+    if (died) {
+      this.kills++;
+      this.tollCount++;
+      if (!this.over) this.player.heal(this.items.healPerKill);
+      this.dropLoot(enemy);
+    }
+    this.events.push({ type: died ? 'enemyDied' : 'enemyHit', enemy, x, y, angle });
   }
 
   private dropLoot(enemy: Enemy): void {
@@ -242,6 +347,11 @@ export class Run {
     }
     // The fight is won: nothing already in the air may spoil it.
     this.foes.shots.length = 0;
+    this.dropChest(enemy.x, enemy.y, enemy.boss.tier);
+    if (enemy.boss.tier === 'mini') {
+      this.gems.drop(enemy.x, enemy.y, enemy.xp, true);
+      return;
+    }
     for (let i = 0; i < BOSS.gems; i++) {
       const angle = (i / BOSS.gems) * Math.PI * 2;
       const x = enemy.x + Math.cos(angle) * BOSS.gemScatter;
@@ -259,6 +369,10 @@ export class Run {
         if (enemy.health <= 0) continue;
         const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
         this.hurtPlayer(event.damage, player.x - Math.cos(angle) * player.radius, player.y - Math.sin(angle) * player.radius, angle);
+        if (this.items.thorns > 0) {
+          this.foes.knock(enemy, -Math.cos(angle), -Math.sin(angle), ITEM.thornCuff.knockback);
+          this.damageEnemy(enemy, this.items.thorns, enemy.x, enemy.y, angle + Math.PI);
+        }
       } else if ('enemy' in event) {
         this.events.push(event);
       } else {
@@ -272,9 +386,22 @@ export class Run {
 
   private hurtPlayer(raw: number, x: number, y: number, angle: number, own = false): void {
     if (this.over || this.invincible) return;
-    const amount = this.player.takeDamage(raw);
+    const { player, items } = this;
+    const amount = player.takeDamage(own ? raw * items.ownDamage : raw);
     this.damageTaken += amount;
     this.events.push({ type: 'playerHurt', x, y, angle, amount, own });
+    if (this.over && items.count('spareHeartbeat') > 0) {
+      items.remove('spareHeartbeat');
+      player.health = player.maxHealth * ITEM.spareHeartbeat.revive;
+      this.events.push({ type: 'revived' });
+    }
+    const { below, freeze, recharge } = ITEM.stoppedClock;
+    const low = !this.over && player.health < player.maxHealth * below;
+    if (low && items.count('stoppedClock') > 0 && this.clockWait <= 0) {
+      this.frozen = freeze;
+      this.clockWait = recharge;
+      this.events.push({ type: 'timeStopped' });
+    }
     if (this.over) this.events.push({ type: 'playerDied' });
   }
 }

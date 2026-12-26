@@ -256,6 +256,76 @@ export const RECIPES: Record<SoundName, Recipe> = {
     for (const [i, f] of [294, 370, 440, 587, 740].entries()) s.tone(0.75 + i * 0.09, 0.8, 'triangle', f, f, 0.45);
     return 2;
   },
+  chestDrop(s) {
+    s.tone(0, 0.2, 'sine', 130, 48, 1.1);
+    s.hiss(0, 0.1, 'bandpass', 700, 350, 1.2, 0.9);
+    s.tone(0.16, 0.12, 'sine', 110, 55, 0.6);
+    notes(s, [660, 880], 0.1, 0.3, 'triangle', 0.35);
+    return 0.45;
+  },
+  chestShake(s) {
+    for (let i = 0; i < 6; i++) {
+      const at = i * 0.14;
+      s.hiss(at, 0.06, 'bandpass', 700 + i * 160, 500, 2, 0.8);
+      s.tone(at, 0.07, 'triangle', 180 + i * 34, 120, 0.5);
+    }
+    return 0.86;
+  },
+  openCommon(s) {
+    s.hiss(0, 0.08, 'bandpass', 900, 500, 1.2, 0.8);
+    notes(s, [392, 523], 0.09, 0.35, 'triangle', 0.6);
+    return 0.5;
+  },
+  openUncommon(s) {
+    s.hiss(0, 0.08, 'bandpass', 900, 500, 1.2, 0.8);
+    notes(s, [392, 523, 659], 0.08, 0.4, 'triangle', 0.6);
+    return 0.6;
+  },
+  openRare(s) {
+    s.hiss(0, 0.4, 'highpass', 2500, 7000, 0.7, 0.25, 0.1);
+    notes(s, [440, 554, 659, 880], 0.08, 0.55, 'triangle', 0.6);
+    notes(s, [880, 1109, 1319], 0.1, 0.5, 'sine', 0.3);
+    return 0.85;
+  },
+  openEpic(s) {
+    s.tone(0, 0.9, 'sine', 65, 131, 0.9, 0.05);
+    s.hiss(0, 0.7, 'highpass', 2000, 8000, 0.7, 0.3, 0.2);
+    notes(s, [349, 440, 523, 698, 880, 1047], 0.075, 0.7, 'triangle', 0.55);
+    notes(s, [698, 1047, 1397], 0.14, 0.7, 'sine', 0.3);
+    return 1.15;
+  },
+  openLegendary(s) {
+    // A bell strike, then a rising run into a held chord.
+    for (const [f, level] of [[294, 1], [588, 0.6], [882, 0.35], [1240, 0.25]] as const) s.tone(0, 1.8, 'sine', f, f * 0.998, level);
+    s.tone(0, 1.2, 'sine', 73, 73, 1, 0.02);
+    s.hiss(0, 1.2, 'highpass', 1500, 9500, 0.7, 0.35, 0.4);
+    notes(s, [587, 740, 880, 1175, 1480, 1760], 0.08, 0.9, 'triangle', 0.4);
+    for (const f of [587, 740, 880, 1175]) s.tone(0.55, 1.3, 'triangle', f, f, 0.3, 0.04);
+    return 1.9;
+  },
+  crystal(s) {
+    s.tone(0, 0.8, 'sine', 784, 784, 0.6);
+    notes(s, [784, 988, 1175, 1568, 1976], 0.05, 0.5, 'sine', 0.5);
+    return 0.85;
+  },
+  timeStop(s) {
+    s.tone(0, 0.7, 'sawtooth', 440, 40, 0.35);
+    s.tone(0, 0.8, 'sine', 220, 30, 1);
+    s.hiss(0, 0.6, 'lowpass', 5000, 150, 1, 0.7);
+    for (let i = 0; i < 3; i++) s.hiss(0.7 + i * 0.25, 0.03, 'bandpass', 2600, 2400, 5, 0.7);
+    return 1.3;
+  },
+  toll(s) {
+    for (const [f, level] of [[147, 1], [294, 0.7], [353, 0.4], [441, 0.3], [588, 0.2]] as const) s.tone(0, 1.7, 'sine', f, f * 0.997, level);
+    s.hiss(0, 0.06, 'bandpass', 1800, 900, 1, 0.7);
+    return 1.75;
+  },
+  revive(s) {
+    s.tone(0, 0.14, 'sine', 70, 45, 1.2);
+    s.tone(0.2, 0.16, 'sine', 75, 45, 1.2);
+    notes(s, [330, 415, 494, 659], 0.1, 0.6, 'triangle', 0.5);
+    return 0.95;
+  },
   waveStart(s) {
     s.tone(0, 0.5, 'sawtooth', 98, 97, 0.35);
     s.tone(0, 0.5, 'triangle', 196, 195, 0.7);
