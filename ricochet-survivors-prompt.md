@@ -1,0 +1,139 @@
+# Build "Ricochet Survivors"
+
+Build a polished 2D top-down endless wave survival shooter that runs in the browser from a shareable URL. It is inspired by Vampire Survivors, with one twist: **the player's own ricocheting bullets can hurt them.** This is my Game Dev submission for a college club, so the ricochet mechanic must be obvious, fair and fun within the first minute. I have about a week.
+
+## How to work
+- Stack: Phaser 3, TypeScript (strict), Vite. No backend.
+- Build one phase at a time (see Build order). After each phase, run it, fix errors, commit, tell me how to test it, and wait for me.
+- Put every number in `src/config/balance.ts`. Keep systems modular (bullets, weapons, enemies, waves, cards, abilities, UI, audio).
+- Rules marked **[default]** are starting choices I may tune. Everything else is fixed; ask before changing it.
+- If something important is unclear or two rules conflict, ask me.
+
+## Use tokens efficiently
+- Read only the files a task needs, and don't re-read unchanged ones. Edit in place instead of rewriting files.
+- Keep command output short (quiet flags, only failing tests). Never print `node_modules`, lockfiles or build output.
+- Keep reports to a few lines: what changed, how to test. Don't paste code into chat.
+- No extra features, refactors or docs beyond this file. No subagents unless I ask.
+- In phase 1, create a CLAUDE.md under 60 lines (structure, commands, bullet rules, current phase) and keep it current, so a fresh session can continue from it plus this file.
+- Generate sounds and art in code first. Don't search for or download assets; I'll swap in files later if needed.
+
+## Controls
+WASD move, mouse aim, R Observation, Esc pause. Firing is automatic and constant towards the cursor. There is no way to stop firing.
+
+## Bullet rules (most important)
+1. A fresh bullet damages enemies only. It cannot hurt the player.
+2. On its first contact with a wall, pillar or boundary it reflects, loses 50% of its damage, and can now hurt both enemies and the player.
+3. On its second contact it vanishes. Upgrades never add bounces.
+4. Every player bullet vanishes 1 second after firing, bounced or not. Upgrades never extend this.
+5. A bullet is consumed when it hits an enemy or the player. **[default]**
+6. Bounced bullets change colour and get a distinct trail and sound.
+7. Collision must be reliable: no tunnelling through walls, no sticking inside them, correct behaviour at corners. Use swept collision or sub-steps.
+
+Self-damage = weapon damage × 50% × (1 − Defense / (Defense + 50)). Own-bullet hits give no invulnerability frames. **[default]**
+
+## Player
+100 health and 0 Defense at start. Speed 220 px/s. **[default speed]**
+Each level automatically gives +5 max health (and heals 5) and +2 Defense. **[default amounts]**
+Defense reduces all damage using the formula above.
+Clearing a wave restores 20% of missing health. **[default]**
+
+## Weapons
+The player holds one weapon. Choosing a weapon card replaces it. All weapons have unlimited ammo, no reload, and obey the bullet rules. **[default stats]**
+
+| Weapon | Rarity | Damage | Shots/s | Speed px/s | Notes |
+|---|---|---|---|---|---|
+| Pistol (start) | Common | 20 | 3 | 600 | Baseline |
+| Revolver | Common | 35 | 1.8 | 700 | Heavy, accurate |
+| SMG | Common | 9 | 8 | 600 | Slight spread |
+| Shotgun | Uncommon | 12 × 6 pellets | 1.2 | 550 | Wide cone |
+| Burst Rifle | Uncommon | 18 × 3 burst | 1.8 bursts | 700 | Tight burst |
+| Assault Rifle | Rare | 22 | 6 | 750 | All-rounder |
+| Sniper | Rare | 90 | 0.9 | 1100 | Pierces enemies before bouncing |
+| Plasma Rifle | Epic | 45 | 4 | 650 | Large bullets |
+| Minigun | Legendary | 16 | 16 | 750 | Spins up, wide spread |
+
+No flamethrower, railgun or chain lightning.
+
+## Weapon rarity, Luck and level locks
+Base odds: Common 73.5, Uncommon 15, Rare 8.5, Epic 2.5, Legendary 0.5 (percent).
+
+Luck modifies them, with diminishing returns **[default formula]**:
+- s = Luck / (Luck + 10)
+- weight = base × (1 + k × s), with k = 0, 0.5, 1, 1.5, 2 from Common to Legendary
+- Normalise to 100%. Cap Legendary at 3% and give any excess to Common.
+
+Level locks: Common and Uncommon from level 1, Rare from level 8, Epic from level 15, Legendary from level 25. Roll first. If the rolled rarity is locked, give a weapon from the highest unlocked rarity instead.
+
+## Level-up cards
+Enemies drop XP gems that are pulled in when the player is close. On level-up, pause and show exactly three cards; the player picks exactly one.
+- Card 1: always a random weapon (rarity as above). Show its stats against the current weapon.
+- Cards 2 and 3: always attributes, rolled independently, each with a 1-in-6 chance of each attribute. Duplicates are allowed. Reroll a capped attribute.
+
+XP needed for the next level = 20 + 10 × (level − 1). **[default]**
+
+| Attribute | Effect per pick **[default]** | Cap **[default]** |
+|---|---|---|
+| Max Health | +20 and heal 20 | none |
+| Defense | +10 | none (formula never reaches immunity) |
+| Luck | +1 | none (diminishing) |
+| Dexterity | +8% fire rate | +80% |
+| Movement Speed | +6% | +48% |
+| Observation | 50/50: +1 dodge charge, or −0.5 s cooldown | 10 charges, 2 s cooldown |
+
+## Observation
+Available from the start. Inspired by Observation Haki and the dodge in Blox Fruits.
+- Press R to activate with 5 charges.
+- While active it automatically dodges bullets that would hit the player: their own bounced bullets and enemy bullets. It does not dodge melee or contact damage.
+- Each dodge uses one charge. It stays active until all charges are used; there is no timer.
+- Then a 5 s cooldown, after which charges refill and R can be pressed again.
+- Show a clear aura, a dodge afterimage and sound, remaining charges and cooldown.
+- Add one subtle, original One Piece nod. No copyrighted art, names or audio.
+
+## Waves and enemies **[default numbers]**
+Wave w spawns 8 + 4w enemies over about 20 s, never right next to the player. It ends when all are dead. Per wave: health +12%, damage +6%, speed +2% (speed capped at +30%), all linear.
+
+| Enemy | From wave | Health | Speed | Damage | XP |
+|---|---|---|---|---|---|
+| Basic zombie | 1 | 40 | 90 | 10 contact | 5 |
+| Fast zombie | 3 | 25 | 170 | 8 contact | 6 |
+| Tank zombie | 5 | 140 | 55 | 20 contact | 12 |
+| Ranged zombie | 7 | 35 | 80 | 12 per shot | 10 |
+
+Contact damage has a 0.6 s cooldown. Enemy shots are visibly different from player bullets and do not bounce. Cap live enemies at 150 and queue the rest.
+
+## Boss **[default design]**
+One boss design. It appears every 3 waves as a mini-boss, and every 10 waves as a stronger major version (3× health, faster attacks, extra volley). When both fall on the same wave, spawn only the major one.
+- 600 base health, scaled by wave.
+- Attacks, each clearly telegraphed: a charge, a ring of 12 bullets, summoning zombies.
+- Intro banner, health bar, unique sound and a satisfying death.
+- Drops a large XP reward (100 mini, 300 major). No chests in this version.
+
+## Arena
+2400 × 1600 with a following camera. Boundary walls plus many pillars and short walls, placed so any open spot is within about 220 px of a surface. This keeps every shot risky. Leave lanes wide enough for large waves. Enemies must path around obstacles without getting stuck.
+
+## Look, sound and UI
+- Clean, colourful, modern vector style drawn in code or from CC0 assets. Not pixel art, not realistic. Readability beats effects.
+- Smooth movement, hit flashes, particles, light screen shake, clear enemy silhouettes.
+- Audio matters a lot: layered, punchy, original or CC0 sounds (Valorant is the quality bar, not a source). Cover each weapon, ricochet, hits, deaths, damage, XP, level-up, cards, Observation, boss, menus and music. Vary pitch to avoid repetition and limit simultaneous sounds. List every asset's source and licence in CREDITS.md.
+- HUD: health, XP, level, wave, kills, weapon and rarity, attributes, Observation charges and cooldown, pause button.
+- Screens: main menu (Play, How to Play, Settings, best run), pause, game over.
+- Game over shows score, wave, survival time, kills, damage dealt and taken, final weapon and attributes, with instant restart. Score = 10 × kills + 250 × waves cleared. **[default]** Save the best run in localStorage.
+
+## Debug mode
+With `?debug=1`, allow setting level, weapon and wave, spawning the boss and toggling invincibility. It must be off otherwise. High rarities are hard to reach, so I need this to test and demo them.
+
+## Build order
+1. Movement, aiming, auto-fire, arena and the full bullet rules. This must feel great before anything else.
+2. Health, self-damage, enemies, waves, game over.
+3. XP, cards, attributes, weapons, Luck and level locks.
+4. Observation and the boss.
+5. Menus, audio, visual polish, performance (aim for 60 FPS), debug mode.
+6. Production build and deployment to Vercel, with step-by-step instructions and a README.
+
+## Tests
+Unit test (Vitest): bullet arming, damage halving, second-contact removal and 1 s lifetime; rarity odds totalling 100% at any Luck; level-lock downgrade; Observation charges and cooldown; boss schedule. Playtest each phase for stuck bullets and stuck enemies.
+
+## Out of scope
+No leaderboards. Do not build Google sign-in, profiles, friends, run history, chests, collectibles or multiplayer now. Keep run results in one clean object so they can be added later.
+
+Start with a short plan and the folder structure, then build phase 1.

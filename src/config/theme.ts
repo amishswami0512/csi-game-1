@@ -1,0 +1,21 @@
+/** Mint is yours and safe. Coral can hurt you. Nothing else may use those two colours. */
+export const COLOR = {
+  outside: 0x0f232c,
+  floor: 0x1c3d49,
+  floorTile: 0x20444f,
+  shadow: 0x122a34,
+  wallTop: 0xf1e3c8,
+  wallInset: 0xe2cfab,
+  wallEdge: 0xb99a6b,
+  safe: 0x74f2cf,
+  safeCore: 0xf0fffa,
+  danger: 0xff5b45,
+  dangerCore: 0xfff0dc,
+  player: 0x74f2cf,
+  playerDark: 0x1f8f7a,
+  gun: 0xf5f7f2,
+  outline: 0x0f232c,
+  white: 0xffffff,
+} as const;
+
+export const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';

@@ -1,0 +1,118 @@
+import { AUDIO } from '../config/balance';
+
+type SoundName = keyof typeof AUDIO.volume;
+
+/** Small layered synth. Every sound is generated here, so there are no audio files. */
+export class Sfx {
+  private ctx: AudioContext | null = null;
+  private out!: AudioNode;
+  private noise!: AudioBuffer;
+  private voices = 0;
+  private readonly lastPlayed = new Map<SoundName, number>();
+
+  /** Browsers only allow audio after a key press or click, so call this from one. */
+  unlock(): void {
+    if (!this.ctx) {
+      const ctx = new AudioContext();
+      const master = ctx.createGain();
+      master.gain.value = AUDIO.master;
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -14;
+      limiter.ratio.value = 6;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.12;
+      master.connect(limiter).connect(ctx.destination);
+      this.out = master;
+      this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = this.noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      this.ctx = ctx;
+    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  /** (dx, dy) is where the sound is, relative to the player. It sets pan and loudness. */
+  play(name: SoundName, dx = 0, dy = 0): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || this.voices >= AUDIO.maxVoices) return;
+    const now = ctx.currentTime;
+    if (now - (this.lastPlayed.get(name) ?? -1) < AUDIO.minGap) return;
+    const near = 1 - Math.hypot(dx, dy) / AUDIO.hearing;
+    if (near <= 0) return;
+    this.lastPlayed.set(name, now);
+
+    const bus = ctx.createGain();
+    bus.gain.value = AUDIO.volume[name] * near;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = Math.max(-0.8, Math.min(0.8, dx / AUDIO.hearing));
+    bus.connect(pan).connect(this.out);
+
+    const pitch = 1 + (Math.random() * 2 - 1) * AUDIO.pitchJitter;
+    const length = this.build(name, bus, now, pitch);
+    this.voices++;
+    window.setTimeout(() => {
+      this.voices--;
+      pan.disconnect();
+    }, length * 1000 + 60);
+  }
+
+  /** Layers one sound onto the bus and returns its length in seconds. */
+  private build(name: SoundName, bus: AudioNode, t: number, p: number): number {
+    switch (name) {
+      case 'shot':
+        this.hiss(bus, t, 0.03, 'highpass', 3800 * p, 0.7, 0.7);
+        this.hiss(bus, t, 0.11, 'bandpass', 1300 * p, 0.8, 0.9);
+        this.tone(bus, t, 0.12, 'triangle', 330 * p, 70 * p, 0.9);
+        this.tone(bus, t, 0.16, 'sine', 150 * p, 44 * p, 0.9);
+        return 0.16;
+      case 'ricochet':
+        this.hiss(bus, t, 0.02, 'highpass', 5200, 0.7, 0.6);
+        this.tone(bus, t, 0.05, 'square', 1500 * p, 900 * p, 0.18);
+        this.tone(bus, t, 0.3, 'sine', 2350 * p, 1480 * p, 0.5);
+        this.tone(bus, t, 0.22, 'sine', 3710 * p, 2500 * p, 0.25);
+        return 0.3;
+      case 'hurt':
+        this.hiss(bus, t, 0.09, 'lowpass', 900 * p, 0.9, 1);
+        this.tone(bus, t, 0.22, 'sine', 190 * p, 42, 1);
+        this.tone(bus, t, 0.16, 'sawtooth', 240 * p, 95 * p, 0.32);
+        return 0.22;
+      case 'fizzle':
+        this.hiss(bus, t, 0.06, 'bandpass', 2600 * p, 1.4, 1);
+        return 0.06;
+    }
+  }
+
+  private envelope(bus: AudioNode, t: number, length: number, level: number): GainNode {
+    const gain = this.ctx!.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(level, t + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+    gain.connect(bus);
+    return gain;
+  }
+
+  private tone(
+    bus: AudioNode, t: number, length: number, type: OscillatorType, from: number, to: number, level: number,
+  ): void {
+    const osc = this.ctx!.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + length);
+    osc.connect(this.envelope(bus, t, length, level));
+    osc.start(t);
+    osc.stop(t + length);
+  }
+
+  private hiss(
+    bus: AudioNode, t: number, length: number, type: BiquadFilterType, freq: number, q: number, level: number,
+  ): void {
+    const src = this.ctx!.createBufferSource();
+    src.buffer = this.noise;
+    const filter = this.ctx!.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = freq;
+    filter.Q.value = q;
+    src.connect(filter).connect(this.envelope(bus, t, length, level));
+    src.start(t, Math.random() * (1 - length), length);
+  }
+}

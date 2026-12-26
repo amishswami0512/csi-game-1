@@ -1,0 +1,75 @@
+import Phaser from 'phaser';
+import { FEEL } from '../config/balance';
+import { COLOR, FONT } from '../config/theme';
+import { DEPTH } from './depth';
+
+interface Spark { x: number; y: number; vx: number; vy: number; life: number; max: number; color: number }
+interface Mark { x: number; y: number; nx: number; ny: number; life: number }
+
+/** Short-lived sparks, bounce marks and damage numbers. Purely visual. */
+export class Effects {
+  private readonly g: Phaser.GameObjects.Graphics;
+  private readonly sparks: Spark[] = [];
+  private readonly marks: Mark[] = [];
+
+  constructor(private readonly scene: Phaser.Scene) {
+    this.g = scene.add.graphics().setDepth(DEPTH.effects);
+  }
+
+  /** Sprays sparks around a direction, within the given spread in radians either way. */
+  burst(x: number, y: number, angle: number, spread: number, count: number, color: number): void {
+    for (let i = 0; i < count; i++) {
+      const a = angle + Phaser.Math.FloatBetween(-spread, spread);
+      const speed = Phaser.Math.FloatBetween(FEEL.sparkSpeed.min, FEEL.sparkSpeed.max);
+      const life = Phaser.Math.FloatBetween(FEEL.sparkLife.min, FEEL.sparkLife.max);
+      this.sparks.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life, max: life, color });
+    }
+  }
+
+  /** Lights up the stretch of wall a bullet bounced off. */
+  bounceMark(x: number, y: number, nx: number, ny: number): void {
+    this.marks.push({ x, y, nx, ny, life: FEEL.bounceMark.duration });
+  }
+
+  damageText(x: number, y: number, amount: number): void {
+    const { size, rise, duration } = FEEL.damageText;
+    const text = this.scene.add
+      .text(x, y, `-${Math.max(1, Math.round(amount))}`, {
+        fontFamily: FONT, fontSize: size, fontStyle: 'bold', color: '#ffffff', stroke: '#c22f1d', strokeThickness: 6,
+      })
+      .setOrigin(0.5)
+      .setResolution(this.scene.cameras.main.zoom)
+      .setDepth(DEPTH.effects);
+    this.scene.tweens.add({
+      targets: text, y: y - rise, alpha: { from: 1, to: 0 }, duration: duration * 1000, ease: 'Quad.easeIn',
+      onComplete: () => text.destroy(),
+    });
+  }
+
+  update(dt: number): void {
+    const g = this.g.clear();
+    prune(this.marks, dt);
+    prune(this.sparks, dt);
+    for (const m of this.marks) {
+      const k = m.life / FEEL.bounceMark.duration;
+      const half = (FEEL.bounceMark.length / 2) * (0.5 + 0.5 * k);
+      g.lineStyle(6 * k, COLOR.danger, k);
+      g.lineBetween(m.x - m.ny * half, m.y + m.nx * half, m.x + m.ny * half, m.y - m.nx * half);
+    }
+    for (const s of this.sparks) {
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      const k = s.life / s.max;
+      g.fillStyle(s.color, k).fillCircle(s.x, s.y, 1 + 2 * k);
+    }
+  }
+}
+
+function prune(list: { life: number }[], dt: number): void {
+  let kept = 0;
+  for (const item of list) {
+    item.life -= dt;
+    if (item.life > 0) list[kept++] = item;
+  }
+  list.length = kept;
+}
