@@ -1,4 +1,5 @@
 import type { RunResult } from '../run/results';
+import { percent, seconds } from './format';
 import { el, uiRoot } from './dom';
 
 const whole = (n: number): string => Math.round(n).toLocaleString('en');
@@ -22,10 +23,12 @@ export class GameOver {
     const { attributes: a } = result;
     const rows: [string, string][] = [
       ['Wave', whole(result.wave)], ['Survived', formatTime(result.survivalTime)],
-      ['Kills', whole(result.kills)], ['Weapon', result.weapon],
+      ['Kills', whole(result.kills)], ['Level', whole(result.level)],
       ['Damage dealt', whole(result.damageDealt)], ['Damage taken', whole(result.damageTaken)],
       ['Max health', whole(a.maxHealth)], ['Defense', whole(a.defense)],
-      ['Move speed', whole(a.moveSpeed)],
+      ['Weapon', result.weapon], ['Fire rate', percent(a.dexterity)],
+      ['Move speed', whole(a.moveSpeed)], ['Luck', whole(a.luck)],
+      ['Dodge charges', whole(a.dodgeCharges)], ['Dodge cooldown', seconds(a.dodgeCooldown)],
     ];
     for (const [name, value] of rows) {
       const row = el('div', '', stats);

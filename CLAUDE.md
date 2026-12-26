@@ -2,7 +2,7 @@
 
 Full spec: `ricochet-survivors-prompt.md`. Build one phase at a time, commit, then wait for the user.
 
-**Current phase: 2 done (health, enemies, waves, game over). Next: phase 3 (XP, cards, attributes, weapons, Luck, level locks).**
+**Current phase: 3 done (XP, cards, attributes, weapons, Luck, level locks). Next: phase 4 (Observation and the boss).**
 
 ## Commands
 - `npm run dev`: play at http://localhost:5173
@@ -14,20 +14,22 @@ Full spec: `ricochet-survivors-prompt.md`. Build one phase at a time, commit, th
 - `src/core/geometry.ts`: swept circle collision and push-out.
 - `src/arena/`: `layout.ts` (obstacle rects), `ArenaView.ts` (drawing).
 - `src/bullets/`: `BulletSystem.ts` (all bullet rules), `BulletView.ts`.
-- `src/player/`, `src/weapons/AutoFire.ts`, `src/combat/damage.ts`.
+- `src/cards/`: `rarity.ts` (odds, Luck, locks), `cards.ts` (rolling and applying). `src/xp/`: gems.
+- `src/weapons/Gun.ts`: fire timing, bursts, spin-up, spread. `src/player/`, `src/combat/damage.ts`.
 - `src/run/`: `Run.ts` (one whole run, no Phaser, emits `RunEvent`s), `results.ts` (score, best run).
 - `src/enemies/`: `EnemySystem.ts` (movement, contact, shots), `FlowField.ts` (pathing), `EnemyView.ts`.
 - `src/waves/WaveSystem.ts`: wave timing, enemy choice, spawn spots.
-- `src/ui/`: DOM overlay (`Hud.ts`, `GameOver.ts`, `ui.css`).
+- `src/ui/`: DOM overlay (`Hud.ts`, `LevelUp.ts`, `GameOver.ts`, `ui.css`).
 - `src/audio/Sfx.ts`: code-generated sounds. List new ones in CREDITS.md.
 - `src/scenes/`: `GameScene.ts` (input, draws the run, plays its events), `Effects.ts`, `depth.ts` (draw order).
-- Later phases add `cards/ abilities/`.
+- Later phases add `abilities/`.
 
 ## Conventions
 - Systems are pure TypeScript with no Phaser import, so they can be tested. `*View` classes draw.
 - Frames are split into slices of at most 1/120 s. Systems push events; the scene plays the effects.
 - Mint means the player's and safe. Coral means it can hurt the player. Use neither for anything else.
 - Obstacles are axis-aligned rects. `tests/arena.test.ts` enforces spacing and lane width.
+- `Run.choice` holds the offered cards. The run is paused until `Run.pick(index)`.
 
 ## Bullet rules (fixed, do not change)
 1. Fresh bullets hurt enemies only.

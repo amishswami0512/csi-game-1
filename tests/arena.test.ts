@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OBSTACLES } from '../src/arena/layout';
 import { ARENA, PLAYER } from '../src/config/balance';
-import { AutoFire } from '../src/weapons/AutoFire';
 import { surfaceDistance } from './surface';
 
 describe('layout', () => {
@@ -31,11 +30,4 @@ describe('layout', () => {
   it('starts the player in the open', () => {
     expect(surfaceDistance(ARENA.spawn.x, ARENA.spawn.y)).toBeGreaterThan(PLAYER.radius * 2);
   });
-});
-
-it.each([30, 60, 144])('auto-fire keeps its rate at %i FPS', (fps) => {
-  const gun = new AutoFire();
-  let shots = 0;
-  for (let i = 0; i < fps * 10; i++) shots += gun.update(1 / fps, 3);
-  expect(Math.abs(shots - 30)).toBeLessThanOrEqual(1);
 });

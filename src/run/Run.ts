@@ -1,10 +1,12 @@
 import { BulletSystem, type BulletEvent } from '../bullets/BulletSystem';
-import { ENEMIES, PISTOL, PLAYER, WAVES, type WeaponStats } from '../config/balance';
+import { applyCard, rollCards, type Card } from '../cards/cards';
+import { ENEMIES, LEVEL, PISTOL, PLAYER, WAVES, xpToNext, type WeaponStats } from '../config/balance';
 import type { Rect } from '../core/geometry';
 import { EnemySystem, type Enemy, type EnemyEvent } from '../enemies/EnemySystem';
 import { Player } from '../player/Player';
 import { pickKind, pickSpawn, WaveSystem } from '../waves/WaveSystem';
-import { AutoFire } from '../weapons/AutoFire';
+import { aimPellets, Gun } from '../weapons/Gun';
+import { GemSystem } from '../xp/GemSystem';
 import { scoreOf, type RunResult } from './results';
 
 export type RunEvent =
@@ -13,6 +15,8 @@ export type RunEvent =
   | { type: 'playerHurt'; x: number; y: number; angle: number; amount: number }
   | { type: 'enemyHit' | 'enemyDied'; enemy: Enemy; x: number; y: number; angle: number }
   | { type: 'enemyShot' | 'enemyShotBroke'; x: number; y: number }
+  | { type: 'gem'; value: number }
+  | { type: 'levelUp'; level: number }
   | { type: 'waveStarted' | 'waveCleared'; wave: number };
 
 /** One complete run from spawn to death. Pure simulation: it reports events and draws nothing. */
@@ -23,12 +27,17 @@ export class Run {
   readonly waves = new WaveSystem();
   /** Emptied by whoever reads it. */
   readonly events: RunEvent[] = [];
-  readonly weapon: WeaponStats = PISTOL;
+  readonly gems = new GemSystem();
+  weapon: WeaponStats = PISTOL;
+  level = 1;
+  xp = 0;
+  /** The three cards on offer. The run is paused until one is picked. */
+  choice: readonly Card[] | null = null;
   kills = 0;
   time = 0;
   damageDealt = 0;
   damageTaken = 0;
-  private readonly gun = new AutoFire();
+  private readonly gun = new Gun();
   private readonly bulletEvents: BulletEvent<Enemy>[] = [];
   private readonly enemyEvents: EnemyEvent[] = [];
 
@@ -48,7 +57,7 @@ export class Run {
   }
 
   step(dt: number, moveX: number, moveY: number): void {
-    if (this.over) return;
+    if (this.over || this.choice) return;
     this.time += dt;
     const { player, foes } = this;
     player.step(dt, moveX, moveY);
@@ -59,12 +68,44 @@ export class Run {
     this.resolveBullets();
     this.resolveEnemies();
     foes.removeDead();
+    const gained = this.gems.step(dt, player);
+    if (gained > 0) {
+      this.xp += gained;
+      this.events.push({ type: 'gem', value: gained });
+    }
+    this.checkLevel();
+  }
+
+  /** Takes one of the offered cards and carries on, or offers more if there is XP for another level. */
+  pick(index: number): void {
+    const card = this.choice?.[index];
+    if (!card) return;
+    this.choice = null;
+    if (card.type === 'weapon') {
+      this.weapon = card.weapon;
+      this.gun.reset();
+    } else {
+      applyCard(this.player, card.attribute);
+    }
+    this.checkLevel();
+  }
+
+  private checkLevel(): void {
+    const need = xpToNext(this.level);
+    if (this.over || this.choice || this.xp < need) return;
+    this.xp -= need;
+    this.level++;
+    this.player.raiseMaxHealth(LEVEL.maxHealth, LEVEL.heal);
+    this.player.defense += LEVEL.defense;
+    this.choice = rollCards(this.player, this.level, this.random);
+    this.events.push({ type: 'levelUp', level: this.level });
   }
 
   result(): RunResult {
     const { player, waves } = this;
     return {
       score: scoreOf(this.kills, waves.cleared),
+      level: this.level,
       wave: waves.wave,
       wavesCleared: waves.cleared,
       survivalTime: this.time,
@@ -72,7 +113,15 @@ export class Run {
       damageDealt: this.damageDealt,
       damageTaken: this.damageTaken,
       weapon: this.weapon.name,
-      attributes: { maxHealth: player.maxHealth, defense: player.defense, moveSpeed: player.speed },
+      attributes: {
+        maxHealth: player.maxHealth,
+        defense: player.defense,
+        luck: player.luck,
+        dexterity: player.dexterity,
+        moveSpeed: player.speed,
+        dodgeCharges: player.dodgeCharges,
+        dodgeCooldown: player.dodgeCooldown,
+      },
     };
   }
 
@@ -93,16 +142,18 @@ export class Run {
 
   private fire(dt: number): void {
     const { player, weapon } = this;
-    const spec = { damage: weapon.damage, speed: weapon.bulletSpeed, radius: weapon.bulletRadius };
-    for (let shots = this.gun.update(dt, weapon.shotsPerSecond); shots > 0; shots--) {
-      this.bullets.fire(player.x, player.y, player.aim, spec, PLAYER.muzzle, player, this.foes.enemies, this.bulletEvents);
+    const spec = { damage: weapon.damage, speed: weapon.bulletSpeed, radius: weapon.bulletRadius, pierce: weapon.pierce };
+    for (let shots = this.gun.update(dt, weapon, player.dexterity); shots > 0; shots--) {
+      for (const angle of aimPellets(player.aim, weapon, this.random)) {
+        this.bullets.fire(player.x, player.y, angle, spec, PLAYER.muzzle, player, this.foes.enemies, this.bulletEvents);
+      }
       this.events.push({ type: 'fired' });
     }
   }
 
   private resolveBullets(): void {
     for (const event of this.bulletEvents) {
-      const { x, y, dx, dy, radius, damage } = event.bullet;
+      const { x, y, dx, dy, radius, damage } = event;
       if (event.type === 'bounce' || event.type === 'break') {
         const { type, nx, ny } = event;
         this.events.push({ type, nx, ny, x: x - nx * radius, y: y - ny * radius });
@@ -113,7 +164,10 @@ export class Run {
         this.damageDealt += Math.min(enemy.health, damage);
         enemy.health -= damage;
         const died = enemy.health <= 0;
-        if (died) this.kills++;
+        if (died) {
+          this.kills++;
+          this.gems.drop(enemy.x, enemy.y, ENEMIES[enemy.kind].xp);
+        }
         this.events.push({ type: died ? 'enemyDied' : 'enemyHit', enemy, x, y, angle: Math.atan2(dy, dx) });
       }
     }

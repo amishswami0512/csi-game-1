@@ -48,21 +48,97 @@ export const PLAYER = {
 /** Defense at which incoming damage is halved. */
 export const DEFENSE_HALF = 50;
 
+export const RARITIES = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'] as const;
+export type Rarity = (typeof RARITIES)[number];
+
+/** odds: base percent. luckGain: k in the Luck formula. level: when it unlocks. */
+export const RARITY: Record<Rarity, { readonly odds: number; readonly luckGain: number; readonly level: number }> = {
+  Common: { odds: 73.5, luckGain: 0, level: 1 },
+  Uncommon: { odds: 15, luckGain: 0.5, level: 1 },
+  Rare: { odds: 8.5, luckGain: 1, level: 8 },
+  Epic: { odds: 2.5, luckGain: 1.5, level: 15 },
+  Legendary: { odds: 0.5, luckGain: 2, level: 25 },
+};
+/** Luck at which half of its full effect is reached. */
+export const LUCK_HALF = 10;
+/** Highest chance of a Legendary, in percent. The excess goes to Common. */
+export const LEGENDARY_CAP = 3;
+
 export interface WeaponStats {
   readonly name: string;
+  readonly rarity: Rarity;
+  readonly note: string;
+  /** Per bullet. */
   readonly damage: number;
+  /** Trigger pulls per second. A burst counts as one pull. */
   readonly shotsPerSecond: number;
   readonly bulletSpeed: number;
   readonly bulletRadius: number;
+  /** Bullets per shot. */
+  readonly pellets: number;
+  /** Shots per trigger pull. */
+  readonly burst: number;
+  /** Full width of the firing cone, in radians. */
+  readonly spread: number;
+  /** Passes through enemies until it bounces. */
+  readonly pierce: boolean;
+  /** Seconds to reach full fire rate after picking it up. */
+  readonly spinUp: number;
+  readonly shotPitch: number;
 }
 
-export const PISTOL: WeaponStats = {
-  name: 'Pistol',
-  damage: 20,
-  shotsPerSecond: 3,
-  bulletSpeed: 600,
-  bulletRadius: 5,
-};
+const weapon = (
+  name: string, rarity: Rarity, damage: number, shotsPerSecond: number, bulletSpeed: number,
+  note: string, extra: Partial<WeaponStats> = {},
+): WeaponStats => ({
+  name, rarity, damage, shotsPerSecond, bulletSpeed, note,
+  bulletRadius: 5, pellets: 1, burst: 1, spread: 0, pierce: false, spinUp: 0, shotPitch: 1, ...extra,
+});
+
+export const PISTOL = weapon('Pistol', 'Common', 20, 3, 600, 'Steady and simple');
+
+export const WEAPONS: readonly WeaponStats[] = [
+  PISTOL,
+  weapon('Revolver', 'Common', 35, 1.8, 700, 'Heavy and accurate', { bulletRadius: 6, shotPitch: 0.75 }),
+  weapon('SMG', 'Common', 9, 8, 600, 'Fast with a slight spread', { bulletRadius: 4, spread: 0.14, shotPitch: 1.4 }),
+  weapon('Shotgun', 'Uncommon', 12, 1.2, 550, '6 pellets in a wide cone', { bulletRadius: 4, pellets: 6, spread: 0.6, shotPitch: 0.62 }),
+  weapon('Burst Rifle', 'Uncommon', 18, 1.8, 700, 'Tight bursts of 3', { bulletRadius: 4.5, burst: 3, spread: 0.03, shotPitch: 1.15 }),
+  weapon('Assault Rifle', 'Rare', 22, 6, 750, 'Good at everything', { spread: 0.05, shotPitch: 1.05 }),
+  weapon('Sniper', 'Rare', 90, 0.9, 1100, 'Pierces enemies until it bounces', { pierce: true, shotPitch: 0.5 }),
+  weapon('Plasma Rifle', 'Epic', 45, 4, 650, 'Large bullets', { bulletRadius: 11, shotPitch: 0.85 }),
+  weapon('Minigun', 'Legendary', 16, 16, 750, 'Spins up, wide spread', { bulletRadius: 4, spread: 0.32, spinUp: 1.5, shotPitch: 1.25 }),
+];
+
+export const GUN = {
+  burstGap: 0.06,
+  /** Fire rate at the start of a spin-up, as a fraction of full. */
+  spinStart: 0.2,
+} as const;
+
+export const LEVEL = { firstXp: 20, xpStep: 10, maxHealth: 5, heal: 5, defense: 2 } as const;
+
+export const xpToNext = (level: number): number => LEVEL.firstXp + LEVEL.xpStep * (level - 1);
+
+export const GEMS = {
+  pullRadius: 120,
+  pullAccel: 1500,
+  maxSpeed: 900,
+  /** Beyond this many, the oldest gem is folded into the newest so nothing is lost. */
+  maxCount: 300,
+} as const;
+
+/** Gain per pick, and the most each bonus can reach. */
+export const ATTRIBUTES = {
+  maxHealth: 20,
+  defense: 10,
+  luck: 1,
+  dexterity: { step: 0.08, cap: 0.8 },
+  moveSpeed: { step: 0.06, cap: 0.48 },
+  dodgeCharges: { step: 1, cap: 10 },
+  dodgeCooldown: { step: 0.5, cap: 2 },
+} as const;
+
+export const OBSERVATION = { startCharges: 5, startCooldown: 5 } as const;
 
 export type EnemyKind = 'basic' | 'fast' | 'tank' | 'ranged';
 
@@ -164,6 +240,9 @@ export const FEEL = {
   enemyWobble: { angle: 0.12, hz: 1.6 },
   gameOverDelay: 0.8,
   bannerTime: 1.8,
+  /** Cards ignore input for this long, so a stray click cannot pick one. */
+  cardGuard: 0.3,
+  gemPop: 6,
 } as const;
 
 export const AUDIO = {
@@ -177,5 +256,6 @@ export const AUDIO = {
   /** Shortest time between two plays of the same sound. */
   minGap: 0.025,
   volume: { shot: 0.42, ricochet: 0.4, hurt: 0.75, fizzle: 0.14,
-    enemyHit: 0.24, enemyDeath: 0.42, enemyShot: 0.3, waveStart: 0.4, waveClear: 0.4, gameOver: 0.6 },
+    enemyHit: 0.24, enemyDeath: 0.42, enemyShot: 0.3, waveStart: 0.4, waveClear: 0.4, gameOver: 0.6,
+    gem: 0.16, levelUp: 0.45, card: 0.4 },
 } as const;

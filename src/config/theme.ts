@@ -1,3 +1,5 @@
+import type { Rarity } from './balance';
+
 /** Mint is yours and safe. Coral can hurt you. Nothing else may use those two colours. */
 export const COLOR = {
   outside: 0x0f232c,
@@ -19,8 +21,18 @@ export const COLOR = {
   tank: 0x5f8dff,
   ranged: 0xff7ad9,
   enemyShot: 0xff7ad9,
+  gem: 0xc6f04f,
+  gemDark: 0x7fae1f,
   outline: 0x0f232c,
   white: 0xffffff,
 } as const;
 
 export const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
+
+export const RARITY_COLOR: Record<Rarity, string> = {
+  Common: '#c9d6da',
+  Uncommon: '#93d860',
+  Rare: '#62adff',
+  Epic: '#c78bff',
+  Legendary: '#ffb52e',
+};

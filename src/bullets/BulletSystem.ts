@@ -14,6 +14,8 @@ export interface Bullet {
   bounces: number;
   /** Distance covered since firing or since the bounce. The trail never reaches past it. */
   travelled: number;
+  /** Enemies already passed through, or null if this bullet does not pierce. */
+  pierced: Set<Circle> | null;
 }
 
 export interface Circle {
@@ -22,15 +24,29 @@ export interface Circle {
   readonly radius: number;
 }
 
-export type BulletEvent<T extends Circle> =
-  | { type: 'bounce' | 'break'; bullet: Bullet; nx: number; ny: number }
-  | { type: 'expire' | 'hitPlayer'; bullet: Bullet }
-  | { type: 'hitEnemy'; bullet: Bullet; enemy: T };
+/** The bullet as it was at that moment. A live bullet may bounce and change within the same step. */
+interface Moment {
+  readonly x: number;
+  readonly y: number;
+  readonly dx: number;
+  readonly dy: number;
+  readonly radius: number;
+  readonly damage: number;
+}
+
+export type BulletEvent<T extends Circle> = Moment & (
+  | { type: 'bounce' | 'break'; nx: number; ny: number }
+  | { type: 'expire' | 'hitPlayer' }
+  | { type: 'hitEnemy'; enemy: T }
+);
+
+const moment = ({ x, y, dx, dy, radius, damage }: Bullet): Moment => ({ x, y, dx, dy, radius, damage });
 
 export interface ShotSpec {
   damage: number;
   speed: number;
   radius: number;
+  pierce?: boolean;
 }
 
 /** A bullet can hurt the player only once it has bounced. */
@@ -57,7 +73,7 @@ export class BulletSystem<T extends Circle = Circle> {
     const bullet: Bullet = {
       x, y, dx: Math.cos(angle), dy: Math.sin(angle),
       speed: spec.speed, radius: spec.radius, damage: spec.damage,
-      age: 0, bounces: 0, travelled: 0,
+      age: 0, bounces: 0, travelled: 0, pierced: spec.pierce ? new Set() : null,
     };
     if (this.travel(bullet, muzzle, player, enemies, events)) this.bullets.push(bullet);
   }
@@ -69,7 +85,7 @@ export class BulletSystem<T extends Circle = Circle> {
       if (!this.travel(b, b.speed * time, player, enemies, events)) continue;
       b.age += dt;
       if (b.age >= BULLET.lifetime) {
-        events.push({ type: 'expire', bullet: b });
+        events.push({ type: 'expire', ...moment(b) });
         continue;
       }
       this.bullets[kept++] = b;
@@ -88,6 +104,7 @@ export class BulletSystem<T extends Circle = Circle> {
 
       let enemy: T | null = null;
       for (const e of enemies) {
+        if (b.pierced?.has(e)) continue;
         const t = sweepPointCircle(b.x, b.y, b.dx, b.dy, reach, e.x, e.y, e.radius + b.radius);
         if (t !== null && (enemy === null || t < reach)) {
           enemy = e;
@@ -109,20 +126,22 @@ export class BulletSystem<T extends Circle = Circle> {
       left -= reach;
 
       if (hitPlayer) {
-        events.push({ type: 'hitPlayer', bullet: b });
+        events.push({ type: 'hitPlayer', ...moment(b) });
         return false;
       }
       if (enemy) {
-        events.push({ type: 'hitEnemy', bullet: b, enemy });
-        return false;
+        events.push({ type: 'hitEnemy', ...moment(b), enemy });
+        if (!b.pierced) return false;
+        b.pierced.add(enemy);
+        continue;
       }
       if (!wall) return true;
       if (b.bounces >= BULLET.maxBounces) {
-        events.push({ type: 'break', bullet: b, nx: wall.nx, ny: wall.ny });
+        events.push({ type: 'break', ...moment(b), nx: wall.nx, ny: wall.ny });
         return false;
       }
       this.bounce(b, wall);
-      events.push({ type: 'bounce', bullet: b, nx: wall.nx, ny: wall.ny });
+      events.push({ type: 'bounce', ...moment(b), nx: wall.nx, ny: wall.ny });
     }
   }
 
@@ -143,6 +162,7 @@ export class BulletSystem<T extends Circle = Circle> {
     b.bounces++;
     b.damage *= BULLET.bounceDamageFactor;
     b.travelled = 0;
+    b.pierced = null;
   }
 
   private nearestSurface(b: Bullet, maxDist: number): SweepHit | null {

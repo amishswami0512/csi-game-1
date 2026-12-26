@@ -10,29 +10,32 @@ export class Sfx {
   private voices = 0;
   private readonly lastPlayed = new Map<SoundName, number>();
 
-  /** Browsers only allow audio after a key press or click, so call this from one. */
+  /** Builds the audio engine. This can take a few hundred ms, so do it while loading, not mid-game. */
+  prepare(): void {
+    if (this.ctx) return;
+    const ctx = new AudioContext();
+    const master = ctx.createGain();
+    master.gain.value = AUDIO.master;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -14;
+    limiter.ratio.value = 6;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.12;
+    master.connect(limiter).connect(ctx.destination);
+    this.out = master;
+    this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = this.noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    this.ctx = ctx;
+  }
+
+  /** Browsers keep audio paused until a key press or click, so call this from one. */
   unlock(): void {
-    if (!this.ctx) {
-      const ctx = new AudioContext();
-      const master = ctx.createGain();
-      master.gain.value = AUDIO.master;
-      const limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.value = -14;
-      limiter.ratio.value = 6;
-      limiter.attack.value = 0.002;
-      limiter.release.value = 0.12;
-      master.connect(limiter).connect(ctx.destination);
-      this.out = master;
-      this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-      const data = this.noise.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-      this.ctx = ctx;
-    }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.ctx?.state === 'suspended') void this.ctx.resume();
   }
 
   /** (dx, dy) is where the sound is, relative to the player. It sets pan and loudness. */
-  play(name: SoundName, dx = 0, dy = 0): void {
+  play(name: SoundName, dx = 0, dy = 0, tone = 1): void {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || this.voices >= AUDIO.maxVoices) return;
     const now = ctx.currentTime;
@@ -47,7 +50,7 @@ export class Sfx {
     pan.pan.value = Math.max(-0.8, Math.min(0.8, dx / AUDIO.hearing));
     bus.connect(pan).connect(this.out);
 
-    const pitch = 1 + (Math.random() * 2 - 1) * AUDIO.pitchJitter;
+    const pitch = tone * (1 + (Math.random() * 2 - 1) * AUDIO.pitchJitter);
     const length = this.build(name, bus, now, pitch);
     this.voices++;
     window.setTimeout(() => {
@@ -100,6 +103,19 @@ export class Sfx {
       case 'waveClear':
         [392, 494, 587, 784].forEach((f, i) => this.tone(bus, t + i * 0.08, 0.35, 'triangle', f, f, 0.6));
         return 0.6;
+      case 'gem':
+        this.tone(bus, t, 0.09, 'sine', 980 * p, 1470 * p, 0.8);
+        this.tone(bus, t, 0.06, 'triangle', 1960 * p, 2350 * p, 0.3);
+        return 0.09;
+      case 'levelUp':
+        [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(bus, t + i * 0.06, 0.4, 'triangle', f, f, 0.5));
+        this.tone(bus, t, 0.6, 'sine', 131, 262, 0.7);
+        return 0.65;
+      case 'card':
+        this.hiss(bus, t, 0.05, 'highpass', 3000, 0.7, 0.5);
+        this.tone(bus, t, 0.12, 'square', 330 * p, 495 * p, 0.2);
+        this.tone(bus, t + 0.05, 0.25, 'triangle', 660 * p, 660 * p, 0.7);
+        return 0.3;
       case 'gameOver':
         this.hiss(bus, t, 0.5, 'lowpass', 500, 0.7, 0.9);
         this.tone(bus, t, 0.9, 'sine', 160, 32, 1);

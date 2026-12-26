@@ -63,7 +63,7 @@ describe('damage', () => {
   it('halves on the bounce and only once', () => {
     const { events } = shoot({ x: 900, y: 500, angle: 0, player: { x: 700, y: 500, radius: 16 } });
     expect(events.at(-1)?.type).toBe('hitPlayer');
-    expect(events.at(-1)?.bullet.damage).toBe(10);
+    expect(events.at(-1)?.damage).toBe(10);
   });
 
   it('applies the defense formula without ever reaching immunity', () => {

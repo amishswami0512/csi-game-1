@@ -11,6 +11,8 @@ import { loadBest, saveIfBest } from '../run/results';
 import { Run, type RunEvent } from '../run/Run';
 import { GameOver } from '../ui/GameOver';
 import { Hud } from '../ui/Hud';
+import { LevelUp } from '../ui/LevelUp';
+import { GemView } from '../xp/GemView';
 import { DEPTH } from './depth';
 import { Effects } from './Effects';
 
@@ -26,7 +28,9 @@ export class GameScene extends Phaser.Scene {
   private bulletView!: BulletView;
   private enemyView!: EnemyView;
   private effects!: Effects;
+  private gemView!: GemView;
   private hud!: Hud;
+  private levelUp: LevelUp | null = null;
   private gameOver: GameOver | null = null;
   private keys!: MoveKeys;
   private cursor!: Phaser.GameObjects.Graphics;
@@ -38,11 +42,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.sfx.prepare();
     drawArena(this, OBSTACLES);
     this.run = new Run(OBSTACLES);
     this.playerView = new PlayerView(this);
     this.bulletView = new BulletView(this);
     this.enemyView = new EnemyView(this);
+    this.gemView = new GemView(this);
     this.effects = new Effects(this);
     this.hud = new Hud();
     this.cursor = this.drawCursor();
@@ -62,6 +68,7 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.fitCamera, this);
       this.hud.destroy();
+      this.closeCards();
       this.gameOver?.destroy();
       this.gameOver = null;
     });
@@ -78,12 +85,14 @@ export class GameScene extends Phaser.Scene {
     const now = this.time.now / 1000;
     for (const event of run.events) this.show(event, now);
     run.events.length = 0;
+    if (run.choice && !this.levelUp) this.offerCards();
 
     this.updateCamera(dt);
     this.updateAim();
     this.playerView.update(dt, run.player);
     this.enemyView.draw(run.foes.enemies, run.foes.shots, now);
     this.bulletView.draw(run.bullets.bullets, now);
+    this.gemView.draw(run.gems.gems, now);
     this.effects.update(dt);
     this.hud.update(run);
   }
@@ -95,7 +104,7 @@ export class GameScene extends Phaser.Scene {
     switch (event.type) {
       case 'fired':
         this.playerView.shoot();
-        sfx.play('shot');
+        sfx.play('shot', 0, 0, this.run.weapon.shotPitch);
         break;
       case 'bounce':
       case 'break': {
@@ -132,6 +141,14 @@ export class GameScene extends Phaser.Scene {
         this.cameras.main.shake(FEEL.hitShake.duration * 1000, FEEL.hitShake.intensity);
         sfx.play('hurt');
         break;
+      case 'gem':
+        effects.burst(player.x, player.y, 0, Math.PI, FEEL.gemPop, COLOR.gem);
+        sfx.play('gem');
+        break;
+      case 'levelUp':
+        effects.pop(player.x, player.y, player.radius * 2.5, COLOR.gem);
+        sfx.play('levelUp');
+        break;
       case 'waveStarted':
         hud.banner(`Wave ${event.wave}`);
         sfx.play('waveStart');
@@ -144,6 +161,20 @@ export class GameScene extends Phaser.Scene {
         this.die();
         break;
     }
+  }
+
+  private offerCards(): void {
+    const { run } = this;
+    this.levelUp = new LevelUp(run, (index) => {
+      this.sfx.play('card');
+      this.closeCards();
+      run.pick(index);
+    });
+  }
+
+  private closeCards(): void {
+    this.levelUp?.destroy();
+    this.levelUp = null;
   }
 
   private die(): void {

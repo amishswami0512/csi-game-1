@@ -3,6 +3,7 @@ import { SCORE } from '../config/balance';
 /** Everything worth keeping about a finished run, as plain data. */
 export interface RunResult {
   score: number;
+  level: number;
   wave: number;
   wavesCleared: number;
   /** Seconds. */
@@ -11,7 +12,16 @@ export interface RunResult {
   damageDealt: number;
   damageTaken: number;
   weapon: string;
-  attributes: { maxHealth: number; defense: number; moveSpeed: number };
+  attributes: {
+    maxHealth: number;
+    defense: number;
+    luck: number;
+    /** Extra fire rate, as a fraction. */
+    dexterity: number;
+    moveSpeed: number;
+    dodgeCharges: number;
+    dodgeCooldown: number;
+  };
 }
 
 const KEY = 'ricochet-survivors.best';
