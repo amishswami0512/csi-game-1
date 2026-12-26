@@ -2,7 +2,7 @@
 
 Full spec: `ricochet-survivors-prompt.md`. Build one phase at a time, commit, then wait for the user.
 
-**Current phase: 1 done (movement, aim, auto-fire, arena, bullet rules). Next: phase 2 (health, self-damage, enemies, waves, game over).**
+**Current phase: 2 done (health, enemies, waves, game over). Next: phase 3 (XP, cards, attributes, weapons, Luck, level locks).**
 
 ## Commands
 - `npm run dev`: play at http://localhost:5173
@@ -15,9 +15,13 @@ Full spec: `ricochet-survivors-prompt.md`. Build one phase at a time, commit, th
 - `src/arena/`: `layout.ts` (obstacle rects), `ArenaView.ts` (drawing).
 - `src/bullets/`: `BulletSystem.ts` (all bullet rules), `BulletView.ts`.
 - `src/player/`, `src/weapons/AutoFire.ts`, `src/combat/damage.ts`.
+- `src/run/`: `Run.ts` (one whole run, no Phaser, emits `RunEvent`s), `results.ts` (score, best run).
+- `src/enemies/`: `EnemySystem.ts` (movement, contact, shots), `FlowField.ts` (pathing), `EnemyView.ts`.
+- `src/waves/WaveSystem.ts`: wave timing, enemy choice, spawn spots.
+- `src/ui/`: DOM overlay (`Hud.ts`, `GameOver.ts`, `ui.css`).
 - `src/audio/Sfx.ts`: code-generated sounds. List new ones in CREDITS.md.
-- `src/scenes/`: `GameScene.ts` (wiring), `Effects.ts`, `depth.ts` (draw order).
-- Later phases add `enemies/ waves/ cards/ abilities/ ui/`.
+- `src/scenes/`: `GameScene.ts` (input, draws the run, plays its events), `Effects.ts`, `depth.ts` (draw order).
+- Later phases add `cards/ abilities/`.
 
 ## Conventions
 - Systems are pure TypeScript with no Phaser import, so they can be tested. `*View` classes draw.

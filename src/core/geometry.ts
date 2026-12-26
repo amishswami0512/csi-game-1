@@ -154,3 +154,14 @@ export function pushOut(pos: Vec, r: number, rects: readonly Rect[], width: numb
   pos.x = clamp(pos.x, r, width - r);
   pos.y = clamp(pos.y, r, height - r);
 }
+
+/** Whether a circle can travel in a straight line between two points without touching a rect. */
+export function isPathClear(
+  ax: number, ay: number, bx: number, by: number, r: number, rects: readonly Rect[],
+): boolean {
+  const dist = Math.hypot(bx - ax, by - ay);
+  if (dist < EPS) return true;
+  const dx = (bx - ax) / dist;
+  const dy = (by - ay) / dist;
+  return rects.every((rect) => sweepCircleRect(ax, ay, dx, dy, dist, r, rect) === null);
+}

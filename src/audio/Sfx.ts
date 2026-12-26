@@ -79,6 +79,32 @@ export class Sfx {
       case 'fizzle':
         this.hiss(bus, t, 0.06, 'bandpass', 2600 * p, 1.4, 1);
         return 0.06;
+      case 'enemyHit':
+        this.hiss(bus, t, 0.05, 'bandpass', 900 * p, 1, 1);
+        this.tone(bus, t, 0.07, 'triangle', 420 * p, 180 * p, 0.7);
+        return 0.07;
+      case 'enemyDeath':
+        this.hiss(bus, t, 0.16, 'lowpass', 1500 * p, 0.8, 0.9);
+        this.tone(bus, t, 0.2, 'triangle', 520 * p, 60 * p, 0.8);
+        this.tone(bus, t, 0.09, 'square', 260 * p, 90 * p, 0.25);
+        return 0.2;
+      case 'enemyShot':
+        this.tone(bus, t, 0.2, 'sawtooth', 640 * p, 210 * p, 0.35);
+        this.tone(bus, t, 0.22, 'sine', 480 * p, 160 * p, 0.8);
+        return 0.22;
+      case 'waveStart':
+        this.tone(bus, t, 0.5, 'sawtooth', 98, 97, 0.35);
+        this.tone(bus, t, 0.5, 'triangle', 196, 195, 0.7);
+        this.tone(bus, t + 0.18, 0.6, 'triangle', 294, 292, 0.8);
+        return 0.78;
+      case 'waveClear':
+        [392, 494, 587, 784].forEach((f, i) => this.tone(bus, t + i * 0.08, 0.35, 'triangle', f, f, 0.6));
+        return 0.6;
+      case 'gameOver':
+        this.hiss(bus, t, 0.5, 'lowpass', 500, 0.7, 0.9);
+        this.tone(bus, t, 0.9, 'sine', 160, 32, 1);
+        [330, 262, 196].forEach((f, i) => this.tone(bus, t + 0.1 + i * 0.2, 0.55, 'triangle', f, f * 0.97, 0.55));
+        return 1.1;
     }
   }
 

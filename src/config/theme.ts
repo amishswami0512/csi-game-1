@@ -14,6 +14,11 @@ export const COLOR = {
   player: 0x74f2cf,
   playerDark: 0x1f8f7a,
   gun: 0xf5f7f2,
+  basic: 0xa594f9,
+  fast: 0xffd34d,
+  tank: 0x5f8dff,
+  ranged: 0xff7ad9,
+  enemyShot: 0xff7ad9,
   outline: 0x0f232c,
   white: 0xffffff,
 } as const;

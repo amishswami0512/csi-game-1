@@ -1,0 +1,79 @@
+import { ARENA, ENEMIES, WAVES, type EnemyKind } from '../config/balance';
+import { rectSurface, type Rect, type Vec } from '../core/geometry';
+
+const KINDS = Object.keys(ENEMIES) as EnemyKind[];
+
+export const waveSize = (wave: number): number => WAVES.baseCount + WAVES.countPerWave * wave;
+
+export function pickKind(wave: number, random: () => number): EnemyKind {
+  const open = KINDS.filter((k) => ENEMIES[k].fromWave <= wave);
+  let roll = random() * open.reduce((sum, k) => sum + ENEMIES[k].weight, 0);
+  for (const k of open) {
+    roll -= ENEMIES[k].weight;
+    if (roll < 0) return k;
+  }
+  return 'basic';
+}
+
+/** Finds an open spot a fair distance from the player. */
+export function pickSpawn(player: Vec, radius: number, rects: readonly Rect[], random: () => number): Vec {
+  const { min, max } = WAVES.spawnDistance;
+  const gap = radius + WAVES.spawnClearance;
+  let fallback: Vec = { x: 0, y: 0 };
+  let furthest = -1;
+  for (let i = 0; i < WAVES.spawnAttempts; i++) {
+    const x = gap + random() * (ARENA.width - gap * 2);
+    const y = gap + random() * (ARENA.height - gap * 2);
+    if (rects.some((r) => rectSurface(x, y, r).dist < gap)) continue;
+    const dist = Math.hypot(x - player.x, y - player.y);
+    if (dist >= min && dist <= max) return { x, y };
+    if (dist > furthest) {
+      furthest = dist;
+      fallback = { x, y };
+    }
+  }
+  return fallback;
+}
+
+export interface WaveTick {
+  started: boolean;
+  cleared: boolean;
+  spawns: number;
+}
+
+/** Decides when waves start, when enemies are due and when a wave is over. */
+export class WaveSystem {
+  wave = 0;
+  cleared = 0;
+  /** Enemies of this wave that have not appeared yet. */
+  waiting = 0;
+  private active = false;
+  private timer: number = WAVES.firstDelay;
+
+  update(dt: number, live: number): WaveTick {
+    const tick: WaveTick = { started: false, cleared: false, spawns: 0 };
+    this.timer -= dt;
+    if (!this.active) {
+      if (this.timer > 0) return tick;
+      this.wave++;
+      this.waiting = waveSize(this.wave);
+      this.active = true;
+      this.timer = 0;
+      tick.started = true;
+    }
+    while (this.waiting > 0 && this.timer <= 0 && live + tick.spawns < WAVES.maxLive) {
+      this.timer += WAVES.spawnWindow / waveSize(this.wave);
+      this.waiting--;
+      tick.spawns++;
+    }
+    // While the arena is full, time does not bank up into one big burst.
+    this.timer = Math.max(this.timer, 0);
+    if (this.waiting === 0 && live + tick.spawns === 0) {
+      this.active = false;
+      this.cleared++;
+      this.timer = WAVES.breakTime;
+      tick.cleared = true;
+    }
+    return tick;
+  }
+}

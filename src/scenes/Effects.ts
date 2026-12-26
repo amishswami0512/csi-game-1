@@ -5,12 +5,14 @@ import { DEPTH } from './depth';
 
 interface Spark { x: number; y: number; vx: number; vy: number; life: number; max: number; color: number }
 interface Mark { x: number; y: number; nx: number; ny: number; life: number }
+interface Pop { x: number; y: number; radius: number; color: number; life: number }
 
 /** Short-lived sparks, bounce marks and damage numbers. Purely visual. */
 export class Effects {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly sparks: Spark[] = [];
   private readonly marks: Mark[] = [];
+  private readonly pops: Pop[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(DEPTH.effects);
@@ -29,6 +31,11 @@ export class Effects {
   /** Lights up the stretch of wall a bullet bounced off. */
   bounceMark(x: number, y: number, nx: number, ny: number): void {
     this.marks.push({ x, y, nx, ny, life: FEEL.bounceMark.duration });
+  }
+
+  /** An expanding ring where something died. */
+  pop(x: number, y: number, radius: number, color: number): void {
+    this.pops.push({ x, y, radius, color, life: FEEL.popTime });
   }
 
   damageText(x: number, y: number, amount: number): void {
@@ -50,6 +57,11 @@ export class Effects {
     const g = this.g.clear();
     prune(this.marks, dt);
     prune(this.sparks, dt);
+    prune(this.pops, dt);
+    for (const p of this.pops) {
+      const k = p.life / FEEL.popTime;
+      g.lineStyle(7 * k, p.color, k).strokeCircle(p.x, p.y, p.radius * (2 - k));
+    }
     for (const m of this.marks) {
       const k = m.life / FEEL.bounceMark.duration;
       const half = (FEEL.bounceMark.length / 2) * (0.5 + 0.5 * k);

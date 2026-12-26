@@ -1,4 +1,5 @@
 import { ARENA, PLAYER } from '../config/balance';
+import { afterDefense } from '../combat/damage';
 import { pushOut, type Rect } from '../core/geometry';
 
 export class Player {
@@ -8,6 +9,8 @@ export class Player {
   vy = 0;
   aim = 0;
   speed: number = PLAYER.speed;
+  maxHealth: number = PLAYER.startHealth;
+  health: number = PLAYER.startHealth;
   defense: number = PLAYER.startDefense;
   readonly radius: number = PLAYER.radius;
 
@@ -22,5 +25,16 @@ export class Player {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     pushOut(this, this.radius, this.obstacles, ARENA.width, ARENA.height);
+  }
+
+  /** Applies Defense and returns the health actually lost. */
+  takeDamage(raw: number): number {
+    const lost = Math.min(this.health, afterDefense(raw, this.defense));
+    this.health -= lost;
+    return lost;
+  }
+
+  heal(amount: number): void {
+    this.health = Math.min(this.maxHealth, this.health + amount);
   }
 }

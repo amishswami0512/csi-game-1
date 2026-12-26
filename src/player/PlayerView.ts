@@ -44,6 +44,11 @@ export class PlayerView {
     this.flashTime = FEEL.hitFlash;
   }
 
+  hide(): void {
+    this.root.setVisible(false);
+    this.shadow.setVisible(false);
+  }
+
   update(dt: number, player: Player): void {
     this.recoil *= Math.exp(-dt / FEEL.recoilRecover);
     this.muzzleTime -= dt;

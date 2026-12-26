@@ -1,3 +1,4 @@
+import './ui/ui.css';
 import Phaser from 'phaser';
 import { CAMERA } from './config/balance';
 import { COLOR } from './config/theme';
