@@ -117,13 +117,13 @@ describe('cards', () => {
 
 describe('levelling', () => {
   it('needs 20 XP, then 10 more each level', () => {
-    expect([1, 2, 3, 10].map(xpToNext)).toEqual([20, 30, 40, 110]);
+    expect([1, 2, 3, 10].map(xpToNext)).toEqual([7, 10, 13, 37]);
   });
 
   it('pauses for a pick, applies the automatic bonus and carries spare XP over', () => {
     const run = new Run(OBSTACLES, seeded(2));
     run.player.health = 60;
-    run.gems.drop(run.player.x, run.player.y, 55);
+    run.gems.drop(run.player.x, run.player.y, xpToNext(1) + xpToNext(2) + 5);
     run.step(1 / 60, 0, 0);
     expect(run.level).toBe(2);
     expect(run.choice).toHaveLength(3);
@@ -131,7 +131,7 @@ describe('levelling', () => {
     const { time } = run;
     run.step(1 / 60, 0, 0);
     expect(run.time).toBe(time);
-    // 55 XP covers levels 2 and 3, so a second set of cards follows at once.
+    // That covers levels 2 and 3, so a second set of cards follows at once.
     run.pick(0);
     expect(run.level).toBe(3);
     expect(run.choice).toHaveLength(3);

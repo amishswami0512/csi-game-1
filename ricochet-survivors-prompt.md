@@ -85,7 +85,7 @@ Enemies drop XP gems that are pulled in when the player is close. When a wave en
 
 Rare, Epic and Legendary cards each look clearly different, with Legendary the most colourful and animated. Text stays readable.
 
-XP needed for the next level = 20 + 10 × (level − 1). **[default]**
+XP needed for the next level = (20 + 10 × (level − 1)) ÷ 3, rounded. **[default]**
 
 | Attribute | Effect per pick **[default]** | Cap **[default]** |
 |---|---|---|

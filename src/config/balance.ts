@@ -196,9 +196,11 @@ export const BULLET_AI = {
 /** Time constant for a knocked-back enemy to stop sliding. */
 export const KNOCKBACK_TIME = 0.12;
 
-export const LEVEL = { firstXp: 20, xpStep: 10, maxHealth: 5, heal: 5, defense: 2 } as const;
+/** xpFactor scales the whole curve: lower means faster levels. */
+export const LEVEL = { firstXp: 20, xpStep: 10, xpFactor: 1 / 3, maxHealth: 5, heal: 5, defense: 2 } as const;
 
-export const xpToNext = (level: number): number => LEVEL.firstXp + LEVEL.xpStep * (level - 1);
+export const xpToNext = (level: number): number =>
+  Math.round((LEVEL.firstXp + LEVEL.xpStep * (level - 1)) * LEVEL.xpFactor);
 
 export const GEMS = {
   pullRadius: 120,
