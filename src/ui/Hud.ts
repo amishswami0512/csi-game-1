@@ -37,6 +37,9 @@ export class Hud {
   private lastBoss = '';
   private readonly bannerBox = el('div', 'banner', this.root);
   private readonly speech = el('div', 'speech', this.root);
+  private readonly combo = el('div', 'combo', this.root);
+  private readonly comboText = el('b', '', this.combo);
+  private readonly comboFill = el('i', '', el('span', '', this.combo));
   private last = '';
 
   constructor(onPause: () => void) {
@@ -50,6 +53,7 @@ export class Hud {
   update(run: Run): void {
     this.updateAbility(run);
     this.updateItems(run);
+    this.updateCombo(run);
     this.root.classList.toggle('frozen', run.frozen > 0);
     this.updateBoss(run.foes.enemies.find((e) => e.boss));
     const { player: p, weapon } = run;
@@ -69,8 +73,9 @@ export class Hud {
     this.level.textContent = `Level ${run.level}`;
     this.xpFill.style.transform = `scaleX(${Math.min(1, run.xp / xpToNext(run.level))})`;
     this.kills.textContent = `Kills ${run.kills}`;
-    this.wave.textContent = run.waves.wave ? `Wave ${run.waves.wave}` : 'Get ready';
-    if (run.enemiesLeft) el('small', '', this.wave, `${run.enemiesLeft} left`);
+    this.wave.textContent = run.practice ? 'Practice' : run.waves.wave ? `Wave ${run.waves.wave}` : 'Get ready';
+    const notes = [run.mode === 'chaos' ? 'Chaos' : '', run.enemiesLeft && !run.practice ? `${run.enemiesLeft} left` : ''].filter(Boolean);
+    if (notes.length > 0) el('small', '', this.wave, notes.join(', '));
 
     this.weapon.textContent = weapon.name;
     this.weapon.style.color = RARITY_COLOR[weapon.rarity];
@@ -84,6 +89,14 @@ export class Hud {
       const item = el('span', '', this.attributes, `${name} `);
       el('b', '', item, value);
     }
+  }
+
+  private updateCombo({ combo, comboLeft, comboTime }: Run): void {
+    this.combo.classList.toggle('show', combo > 0);
+    if (combo === 0) return;
+    const text = combo > 1 ? `Bank shots ×${combo}` : 'Bank shot';
+    if (this.comboText.textContent !== text) this.comboText.textContent = text;
+    this.comboFill.style.transform = `scaleX(${comboLeft / comboTime})`;
   }
 
   private updateAbility(run: Run): void {

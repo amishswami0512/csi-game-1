@@ -40,7 +40,7 @@ export class EnemyView {
       const { angle, hz } = FEEL.enemyWobble;
       const wobble = e.inPosition || e.boss ? 0 : Math.sin(time * hz * Math.PI * 2 + this.phaseOf(image)) * angle;
       image.setPosition(e.x, e.y).setRotation(e.facing + wobble);
-      image.setScale((0.4 + 0.6 * grown) / DETAIL).setAlpha(0.35 + 0.65 * grown);
+      image.setScale((0.4 + 0.6 * grown) / DETAIL).setAlpha((0.35 + 0.65 * grown) * (e.bankOnly ? 0.6 : 1));
       if ((this.flashUntil.get(e) ?? 0) > time) image.setTintFill(COLOR.white);
       else image.clearTint();
       image.setVisible(!e.hidden);

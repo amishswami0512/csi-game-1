@@ -1,4 +1,4 @@
-import { ITEM, RARITIES, type OddsTable, type Rarity } from '../config/balance';
+import { BANK, ITEM, RARITIES, type OddsTable, type Rarity } from '../config/balance';
 import { rollRarity } from '../cards/rarity';
 
 export type ItemId = keyof typeof ITEM;
@@ -19,15 +19,19 @@ export const ITEMS: readonly ItemInfo[] = [
   { id: 'corkVest', name: 'Cork Vest', rarity: 'Common', about: `Your own bullets hurt you ${pct(1 - ITEM.corkVest.ownDamage)} less.`, lore: 'Smells of old wine. Works better than it should.' },
   { id: 'lodestone', name: 'Lodestone Crumb', rarity: 'Common', about: `Crystals fly to you from ${pct(ITEM.lodestone.pickup)} further away.`, lore: 'It also collects spoons.' },
   { id: 'barleySugar', name: 'Barley Sugar', rarity: 'Common', about: `Clearing a wave restores ${pct(ITEM.barleySugar.waveHeal)} more of your missing health.`, lore: 'One for now, one for after the screaming.' },
+  { id: 'closeShave', name: 'Close Shave', rarity: 'Common', about: `Heals ${ITEM.closeShave.heal} health when your own ricochet just misses you.`, lore: 'He has no idea what the razor is for.' },
   { id: 'luckyRivet', name: 'Lucky Rivet', rarity: 'Uncommon', about: `+${ITEM.luckyRivet.luck} Luck.`, lore: 'Fell off the bell tower and missed everybody.' },
   { id: 'redThimble', name: 'Red Thimble', rarity: 'Uncommon', about: 'Heals 1 health for every 2 kills.', lore: 'A stitch in time, and then several more.' },
   { id: 'springHeel', name: 'Spring Heel', rarity: 'Uncommon', about: `Move ${pct(ITEM.springHeel.speed)} faster.`, lore: 'Only the left one. You learn to live with it.' },
+  { id: 'cueChalk', name: 'Cue Chalk', rarity: 'Uncommon', about: `Bank-shot kills heal ${ITEM.cueChalk.heal} health.`, lore: 'Blue nose, steady aim.' },
   { id: 'dampFog', name: 'Bottled Fog', rarity: 'Rare', about: `Zombies near you walk ${pct(ITEM.dampFog.slow)} slower.`, lore: 'Cold, grey and clingy, like the best company in Low Vesper.' },
   { id: 'tuningPin', name: 'Tuning Pin', rarity: 'Rare', about: `Observation cools down ${pct(1 - ITEM.tuningPin.cooldown)} faster.`, lore: 'A quarter turn and the whole world comes into pitch.' },
   { id: 'thornCuff', name: 'Thorn Cuff', rarity: 'Rare', about: `Zombies that touch you take ${ITEM.thornCuff.damage} damage and are thrown back.`, lore: 'Not for handshakes.' },
+  { id: 'crookedRuler', name: 'Crooked Ruler', rarity: 'Rare', about: `Your ricochets deal ${pct(ITEM.crookedRuler.damage)} more damage to enemies. They hurt you no more than before.`, lore: 'Every angle is right if you hold it wrong enough.' },
   { id: 'spareHeartbeat', name: 'Spare Heartbeat', rarity: 'Epic', about: `The next blow that would kill you leaves you with ${pct(ITEM.spareHeartbeat.revive)} health instead. Used up when it does.`, lore: 'Somebody was not using it.' },
   { id: 'paddedWalls', name: 'Pocket Echo', rarity: 'Epic', about: `Your own bullets hurt you ${pct(1 - ITEM.paddedWalls.ownDamage)} less.`, lore: 'It repeats your mistakes back to you, more quietly.' },
   { id: 'oldGrudge', name: 'Old Grudge', rarity: 'Epic', about: `Deal ${pct(ITEM.oldGrudge.damage)} more damage to enemies. Your own bullets hurt you no more than before.`, lore: 'Kept warm for years, just in case.' },
+  { id: 'rallyBell', name: 'Rally Bell', rarity: 'Epic', about: `Your bullets deal ${pct(ITEM.rallyBell.perCombo)} more damage for each bank shot in your combo, up to ${pct(ITEM.rallyBell.perCombo * BANK.comboCap)}. Combos last ${ITEM.rallyBell.time} s longer.`, lore: 'Ding. Ding. Ding. Good boy.' },
   { id: 'stoppedClock', name: 'Stopped Clock', rarity: 'Legendary', about: `When a hit leaves you below ${pct(ITEM.stoppedClock.below)} health, everything but you freezes for ${ITEM.stoppedClock.freeze} s. Recharges in ${ITEM.stoppedClock.recharge} s.`, lore: 'Right twice a day. This is the other time.' },
   { id: 'bellClapper', name: 'The Lost Clapper', rarity: 'Legendary', about: `Every ${ITEM.bellClapper.kills} kills, a bell tolls and deals ${ITEM.bellClapper.damage} damage to every enemy around you.`, lore: 'The tongue of the Evening Bell. It was in lost property the whole time.' },
 ];
@@ -75,6 +79,28 @@ export class Inventory {
 
   get healPerKill(): number {
     return ITEM.redThimble.healPerKill * this.count('redThimble');
+  }
+
+  get healPerNearMiss(): number {
+    return ITEM.closeShave.heal * this.count('closeShave');
+  }
+
+  get healPerBankShot(): number {
+    return ITEM.cueChalk.heal * this.count('cueChalk');
+  }
+
+  /** Damage of bounced bullets, against enemies only. */
+  get bankDamage(): number {
+    return 1 + ITEM.crookedRuler.damage * this.count('crookedRuler');
+  }
+
+  /** Extra damage per combo step. */
+  get comboDamage(): number {
+    return ITEM.rallyBell.perCombo * this.count('rallyBell');
+  }
+
+  get comboTime(): number {
+    return ITEM.rallyBell.time * this.count('rallyBell');
   }
 
   /** Walking speed left to nearby zombies. */

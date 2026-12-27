@@ -71,6 +71,51 @@ export const BULLET = {
   surfaceGap: 0.01,
 } as const;
 
+/** normal keeps every fixed bullet rule. chaos is a separate, optional mode. */
+export type Mode = 'normal' | 'chaos';
+
+/** The only thing Chaos mode changes. Life and damage per bounce are the same as in BULLET. */
+export const CHAOS = { maxBounces: 3 } as const;
+
+/** Rewards for using ricochets. */
+export const BANK = {
+  /** Points for a kill by a bounced bullet, times the combo up to comboCap. */
+  score: 10,
+  comboCap: 5,
+  /** Seconds to get the next bank-shot kill before the combo ends. */
+  comboTime: 4,
+  /** Extra XP for a bank-shot kill, as a fraction of the enemy's own. */
+  xp: 0.5,
+} as const;
+
+export const NEAR_MISS = {
+  /** Largest gap between the player and their own bounced bullet, in px. */
+  gap: 14,
+  score: 5,
+  /** Shortest time between two rewards, and the most in one wave, so standing still never pays. */
+  wait: 0.5,
+  perWave: 10,
+} as const;
+
+export const TUTORIAL = {
+  /** How often each lesson must be done. */
+  goals: { wall: 3, dodge: 2, bank: 1 },
+  /** Seconds each lesson stays up at least, so there is time to read it. */
+  minTime: 4,
+  /** A more forgiving near miss than in a real run. */
+  nearMiss: 45,
+  /** Health never drops below this share, and comes back at this many points a second. */
+  minHealth: 0.3,
+  regen: 12,
+  ghosts: 3,
+  ghostHealth: 8,
+  spawnDistance: { min: 260, max: 520 },
+  /** Seconds the last message stays before the real run starts. */
+  outro: 2.2,
+  /** Seconds between pulses on the target. */
+  pulse: 0.7,
+} as const;
+
 export const PLAYER = {
   radius: 16,
   speed: 220,
@@ -240,6 +285,10 @@ export const ITEM = {
   paddedWalls: { max: 2, ownDamage: 0.6 },
   oldGrudge: { max: 3, damage: 0.2 },
   stoppedClock: { max: 1, below: 0.4, freeze: 3, recharge: 30 },
+  closeShave: { max: 3, heal: 2 },
+  cueChalk: { max: 3, heal: 2 },
+  crookedRuler: { max: 3, damage: 0.35 },
+  rallyBell: { max: 2, perCombo: 0.08, time: 1.5 },
   bellClapper: { max: 2, kills: 40, damage: 120, radius: 520 },
 } as const;
 
@@ -447,6 +496,10 @@ export const FEEL = {
   sparkSpeed: { min: 60, max: 240 },
   sparkLife: { min: 0.12, max: 0.34 },
   bounceMark: { length: 34, duration: 0.22 },
+  bankText: { size: 20, rise: 40, duration: 0.8 },
+  bankRing: 34,
+  /** Pitch rise of the bank-shot sound per combo step. */
+  bankPitch: 0.09,
   damageText: { size: 22, rise: 34, duration: 0.65 },
   enemyHitSparks: 4,
   enemyDeathSparks: 14,
@@ -497,6 +550,7 @@ export const AUDIO = {
     rifle: sound(0.36), sniper: sound(0.52), plasma: sound(0.42), minigun: sound(0.24),
     uzi: sound(0.24), hornet: sound(0.3), crossbow: sound(0.55), janus: sound(0.42), comet: sound(0.5),
     voidCannon: sound(0.6),
+    bankShot: sound(0.5, 0.05, true), nearMiss: sound(0.65, 0.1),
     ricochet: sound(0.34, 0.035), fizzle: sound(0.12, 0.04),
     enemyHit: sound(0.24, 0.035), enemyDeath: sound(0.42, 0.04), enemyShot: sound(0.3, 0.05),
     hurt: sound(0.7, 0.05, true), selfHurt: sound(0.75, 0.05, true),

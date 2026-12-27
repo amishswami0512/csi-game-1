@@ -1,4 +1,4 @@
-import { SCORE } from '../config/balance';
+import { SCORE, type Mode } from '../config/balance';
 
 /** Everything worth keeping about a finished run, as plain data. */
 export interface RunResult {
@@ -11,6 +11,11 @@ export interface RunResult {
   kills: number;
   damageDealt: number;
   damageTaken: number;
+  /** Health lost to the player's own bullets. */
+  ownDamage: number;
+  bankKills: number;
+  bestCombo: number;
+  mode: Mode;
   weapon: string;
   /** Item ids and how many of each. */
   items: { id: string; count: number }[];
@@ -26,17 +31,21 @@ export interface RunResult {
   };
 }
 
-const KEY = 'ricochet-survivors.best';
+/** Each mode keeps its own best. */
+const KEY: Record<Mode, string> = { normal: 'ricochet-survivors.best', chaos: 'ricochet-survivors.best.chaos' };
 
-export const scoreOf = (kills: number, wavesCleared: number): number =>
-  SCORE.perKill * kills + SCORE.perWave * wavesCleared;
+/** For runs saved before these were counted. */
+const MISSING = { ownDamage: 0, bankKills: 0, bestCombo: 0 } as const;
+
+export const scoreOf = (kills: number, wavesCleared: number, bonus = 0): number =>
+  SCORE.perKill * kills + SCORE.perWave * wavesCleared + bonus;
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-export function loadBest(store: Store = localStorage): RunResult | null {
+export function loadBest(store: Store = localStorage, mode: Mode = 'normal'): RunResult | null {
   try {
-    const best = JSON.parse(store.getItem(KEY) ?? 'null') as RunResult | null;
-    return best && Number.isFinite(best.score) ? best : null;
+    const best = JSON.parse(store.getItem(KEY[mode]) ?? 'null') as RunResult | null;
+    return best && Number.isFinite(best.score) ? { ...MISSING, ...best, mode } : null;
   } catch {
     return null;
   }
@@ -44,9 +53,9 @@ export function loadBest(store: Store = localStorage): RunResult | null {
 
 /** Keeps the result if it beats the best so far. Returns whether it did. */
 export function saveIfBest(result: RunResult, store: Store = localStorage): boolean {
-  if (result.score <= (loadBest(store)?.score ?? 0)) return false;
+  if (result.score <= (loadBest(store, result.mode)?.score ?? 0)) return false;
   try {
-    store.setItem(KEY, JSON.stringify(result));
+    store.setItem(KEY[result.mode], JSON.stringify(result));
   } catch {
     // Storage can be blocked or full. The run still counts as a best on screen.
   }

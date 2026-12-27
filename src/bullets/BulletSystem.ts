@@ -1,4 +1,4 @@
-import { ARENA, BULLET, BULLET_AI, type BulletLook } from '../config/balance';
+import { ARENA, BULLET, BULLET_AI, NEAR_MISS, type BulletLook } from '../config/balance';
 import { sweepCircleBounds, sweepCircleRect, sweepPointCircle, type Rect, type SweepHit } from '../core/geometry';
 
 export interface Bullet {
@@ -25,6 +25,10 @@ export interface Bullet {
   pull: number;
   /** The player has already dodged this bullet, so it can no longer hit them. */
   dodged: boolean;
+  /** Bounced and still getting closer to the player. */
+  closing: boolean;
+  /** Has already counted as a near miss. */
+  missed: boolean;
 }
 
 export interface Circle {
@@ -33,6 +37,8 @@ export interface Circle {
   readonly radius: number;
   /** Out of reach, such as a boss underground. Bullets pass over it. */
   readonly hidden?: boolean;
+  /** A tutorial ghost. Bullets pass through it until they have bounced. */
+  readonly bankOnly?: boolean;
 }
 
 /** The bullet as it was at that moment. A live bullet may bounce and change within the same step. */
@@ -44,16 +50,17 @@ interface Moment {
   readonly radius: number;
   readonly damage: number;
   readonly knockback: number;
+  readonly bounces: number;
 }
 
 export type BulletEvent<T extends Circle> = Moment & (
   | { type: 'bounce' | 'break'; nx: number; ny: number }
-  | { type: 'expire' | 'hitPlayer' }
+  | { type: 'expire' | 'hitPlayer' | 'nearMiss' }
   | { type: 'hitEnemy'; enemy: T }
 );
 
-const moment = ({ x, y, dx, dy, radius, damage, knockback }: Bullet): Moment =>
-  ({ x, y, dx, dy, radius, damage, knockback });
+const moment = ({ x, y, dx, dy, radius, damage, knockback, bounces }: Bullet): Moment =>
+  ({ x, y, dx, dy, radius, damage, knockback, bounces });
 
 export interface ShotSpec {
   damage: number;
@@ -98,12 +105,15 @@ function steer(b: Bullet, enemies: readonly Circle[], maxTurn: number): void {
 /** Owns the player's bullets and all the bullet rules. Knows nothing about drawing. */
 export class BulletSystem<T extends Circle = Circle> {
   readonly bullets: Bullet[] = [];
+  /** Largest gap that still counts as a near miss. */
+  nearMiss: number = NEAR_MISS.gap;
 
   constructor(
     private readonly obstacles: readonly Rect[],
     private readonly dodge: Dodge = neverDodge,
     private readonly width: number = ARENA.width,
     private readonly height: number = ARENA.height,
+    private readonly maxBounces: number = BULLET.maxBounces,
   ) {}
 
   /**
@@ -117,7 +127,7 @@ export class BulletSystem<T extends Circle = Circle> {
     const bullet: Bullet = {
       x, y, dx: Math.cos(angle), dy: Math.sin(angle),
       speed: spec.speed, radius: spec.radius, damage: spec.damage,
-      age: 0, bounces: 0, travelled: 0, dodged: false,
+      age: 0, bounces: 0, travelled: 0, dodged: false, closing: false, missed: false,
       pierceLeft: spec.pierce ?? 0, pierced: new Set(), look: spec.look ?? 'round',
       knockback: spec.knockback ?? 0, accel: spec.accel ?? 0, homing: spec.homing ?? 0, pull: spec.pull ?? 0,
     };
@@ -152,7 +162,7 @@ export class BulletSystem<T extends Circle = Circle> {
 
       let enemy: T | null = null;
       for (const e of enemies) {
-        if (e.hidden || b.pierced.has(e)) continue;
+        if (e.hidden || b.pierced.has(e) || (e.bankOnly && !isArmed(b))) continue;
         const t = sweepPointCircle(b.x, b.y, b.dx, b.dy, reach, e.x, e.y, e.radius + b.radius);
         if (t !== null && (enemy === null || t < reach)) {
           enemy = e;
@@ -181,6 +191,7 @@ export class BulletSystem<T extends Circle = Circle> {
         events.push({ type: 'hitPlayer', ...moment(b) });
         return false;
       }
+      if (this.justMissed(b, player)) events.push({ type: 'nearMiss', ...moment(b) });
       if (enemy) {
         events.push({ type: 'hitEnemy', ...moment(b), enemy });
         if (b.pierceLeft <= 0) return false;
@@ -189,13 +200,25 @@ export class BulletSystem<T extends Circle = Circle> {
         continue;
       }
       if (!wall) return true;
-      if (b.bounces >= BULLET.maxBounces) {
+      if (b.bounces >= this.maxBounces) {
         events.push({ type: 'break', ...moment(b), nx: wall.nx, ny: wall.ny });
         return false;
       }
       this.bounce(b, wall);
       events.push({ type: 'bounce', ...moment(b), nx: wall.nx, ny: wall.ny });
     }
+  }
+
+  /** True at the moment a bounced bullet stops approaching the player and starts to leave, close by. */
+  private justMissed(b: Bullet, player: Circle): boolean {
+    if (!isArmed(b) || b.dodged || b.missed) return false;
+    const x = player.x - b.x;
+    const y = player.y - b.y;
+    const wasClosing = b.closing;
+    b.closing = x * b.dx + y * b.dy > 0;
+    if (!wasClosing || b.closing) return false;
+    b.missed = Math.abs(x * b.dy - y * b.dx) <= player.radius + b.radius + this.nearMiss;
+    return b.missed;
   }
 
   private bounce(b: Bullet, hit: SweepHit): void {
@@ -215,6 +238,7 @@ export class BulletSystem<T extends Circle = Circle> {
     b.bounces++;
     b.damage *= BULLET.bounceDamageFactor;
     b.travelled = 0;
+    b.closing = false;
     b.pierceLeft = b.homing = b.pull = 0;
     b.pierced.clear();
   }

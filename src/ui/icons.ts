@@ -19,5 +19,9 @@ export const ITEM_ICON: Record<ItemId, string> = {
   paddedWalls: svg(`<path d="M7 4h18v24H7z" fill="#9b7be0" ${line}/><path d="M12 11a7 7 0 010 10M16 9a10 10 0 010 14M20 7a13 13 0 010 18" fill="none" stroke="#fff" stroke-width="2"/>`),
   oldGrudge: svg(`<path d="M5 27L22 6l5-1-1 5L9 28z" fill="#d6c6ff" ${line}/><path d="M6 18l9 9" stroke="#7a4fd0" stroke-width="4" stroke-linecap="round"/>`),
   stoppedClock: svg(`<circle cx="16" cy="17" r="11" fill="#ffd97a" ${line}/><circle cx="16" cy="17" r="8" fill="#fffaf0"/><path d="M16 11v6h5M13 3h6" fill="none" ${line}/><path d="M9 28l14-22" stroke="#ff8f2e" stroke-width="2"/>`),
+  closeShave: svg(`<path d="M4 11h17l6 4-6 4H4z" fill="#cfd9dd" ${line}/><path d="M4 16h18" ${line}/><path d="M7 24c4-2 6 2 10 0s6 2 9 0" fill="none" stroke="#9fbac2" stroke-width="3" stroke-linecap="round"/>`),
+  cueChalk: svg(`<path d="M6 10l10-5 10 5v12l-10 5-10-5z" fill="#5f8dff" ${line}/><path d="M6 10l10 5 10-5M16 15v12" fill="none" ${line}/><ellipse cx="16" cy="10" rx="4" ry="2" fill="#2f4f9e"/>`),
+  crookedRuler: svg(`<path d="M3 20l9-9 6 5 8-9 4 4-12 13-6-5-5 5z" fill="#62adff" ${line}/><path d="M9 16l2 2M13 13l2 2M22 14l2 2M26 10l2 2" ${line}/>`),
+  rallyBell: svg(`<path d="M13 5c6 0 6 7 7 11l3 4H3l3-4c1-4 1-11 7-11z" fill="#c78bff" ${line}/><circle cx="13" cy="23" r="3" fill="#fff" ${line}/><path d="M23 7c3 2 4 5 4 9M27 4c3 3 4 8 3 13" fill="none" stroke="#c78bff" stroke-width="2.5" stroke-linecap="round"/>`),
   bellClapper: svg(`<path d="M16 4c7 0 7 8 8 13l3 5H5l3-5c1-5 1-13 8-13z" fill="#ffb52e" ${line}/><circle cx="16" cy="25" r="4" fill="#fff0c2" ${line}/><path d="M12 9c-1 2-1 4-1 6" fill="none" stroke="#fff" stroke-width="2"/>`),
 };

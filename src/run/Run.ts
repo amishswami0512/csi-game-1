@@ -1,7 +1,7 @@
 import { BulletSystem, type BulletEvent } from '../bullets/BulletSystem';
 import { Observation } from '../abilities/Observation';
 import { applyCard, rollCards, type Card } from '../cards/cards';
-import { ARENA, ARENA_ORDER, BOSS, BOSSES, BULLET_AI, CHEST, ENEMIES, GEMS, ITEM, LEVEL, PISTOL, PLAYER, TRAVEL, WAVES, WEAPONS, xpToNext, type ArenaId, type BossId, type BossTier, type Rarity, type WeaponStats } from '../config/balance';
+import { ARENA, ARENA_ORDER, BANK, BOSS, BOSSES, BULLET, BULLET_AI, CHAOS, CHEST, ENEMIES, GEMS, ITEM, LEVEL, NEAR_MISS, PISTOL, PLAYER, TRAVEL, TUTORIAL, WAVES, WEAPONS, xpToNext, type ArenaId, type BossId, type BossTier, type Mode, type Rarity, type WeaponStats } from '../config/balance';
 import { ARENAS, arenaFor } from '../arena/layout';
 import { pushOut, type Rect } from '../core/geometry';
 import { EnemySystem, type Enemy, type EnemyEvent } from '../enemies/EnemySystem';
@@ -27,6 +27,9 @@ export type RunEvent =
   | { type: 'chestDropped' | 'chestTouched'; x: number; y: number }
   | { type: 'timeStopped' | 'timeResumed' | 'revived' }
   | { type: 'toll'; radius: number }
+  /** A kill by a bounced bullet, and the points it earned. */
+  | { type: 'bankShot'; x: number; y: number; combo: number; score: number }
+  | { type: 'nearMiss'; x: number; y: number }
   | { type: 'levelUp'; level: number }
   | { type: 'waveStarted'; wave: number }
   /** `leaving` means the next wave is in another arena. */
@@ -38,6 +41,12 @@ export interface Chest {
   readonly y: number;
   readonly tier: BossTier;
   age: number;
+}
+
+export interface RunOptions {
+  readonly mode?: Mode;
+  /** For the tutorial: no waves, no XP, and the player cannot die. */
+  readonly practice?: boolean;
 }
 
 /** One complete run from spawn to death. Pure simulation: it reports events and draws nothing. */
@@ -71,6 +80,19 @@ export class Run {
   time = 0;
   damageDealt = 0;
   damageTaken = 0;
+  /** The part of it done by the player's own bullets. */
+  ownDamage = 0;
+  bankKills = 0;
+  bestCombo = 0;
+  /** Bank-shot kills in a row, and seconds until the row ends. */
+  combo = 0;
+  comboLeft = 0;
+  /** Points from bank shots and near misses. */
+  bonusScore = 0;
+  private missWait = 0;
+  private missesThisWave = 0;
+  readonly mode: Mode;
+  readonly practice: boolean;
   private readonly gun = new Gun();
   private readonly bulletEvents: BulletEvent<Enemy>[] = [];
   private readonly enemyEvents: EnemyEvent[] = [];
@@ -82,10 +104,14 @@ export class Run {
   travelling: ArenaId | null = null;
 
   /** With `tour`, the run moves to another arena every few waves. Without it, it stays put. */
-  constructor(start: readonly Rect[], private readonly random: () => number = Math.random, private readonly tour = false) {
+  constructor(start: readonly Rect[], private readonly random: () => number = Math.random, private readonly tour = false, { mode = 'normal', practice = false }: RunOptions = {}) {
+    this.mode = mode;
+    this.practice = practice;
     const obstacles = (this.obstacles = [...start]);
     this.player = new Player(obstacles);
-    this.bullets = new BulletSystem<Enemy>(obstacles, this.dodge);
+    this.bullets = new BulletSystem<Enemy>(
+      obstacles, this.dodge, ARENA.width, ARENA.height, mode === 'chaos' ? CHAOS.maxBounces : BULLET.maxBounces,
+    );
     this.foes = new EnemySystem(obstacles, random);
   }
 
@@ -105,8 +131,10 @@ export class Run {
     player.step(dt, moveX, moveY);
     if (this.observation.update(dt, player.dodgeCharges)) this.events.push({ type: 'observationReady' });
     this.stepClock(dt);
+    this.stepCombo(dt);
+    if (this.practice) player.heal(TUTORIAL.regen * dt);
     if (this.frozen <= 0) {
-      this.stepWave(dt);
+      if (!this.practice) this.stepWave(dt);
       foes.slow = this.items.slow;
       foes.step(dt, player, this.enemyEvents, this.dodge);
     }
@@ -193,6 +221,39 @@ export class Run {
     }
   }
 
+  /** Longest time a combo lasts between bank-shot kills. */
+  get comboTime(): number {
+    return BANK.comboTime + this.items.comboTime;
+  }
+
+  private stepCombo(dt: number): void {
+    this.missWait -= dt;
+    this.comboLeft = Math.max(0, this.comboLeft - dt);
+    if (this.comboLeft === 0) this.combo = 0;
+  }
+
+  private rewardBankShot(x: number, y: number): void {
+    this.bankKills++;
+    this.combo++;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    this.comboLeft = this.comboTime;
+    const score = BANK.score * Math.min(this.combo, BANK.comboCap);
+    this.bonusScore += score;
+    if (!this.over) this.player.heal(this.items.healPerBankShot);
+    this.events.push({ type: 'bankShot', x, y, combo: this.combo, score });
+  }
+
+  /** Also keeps a running combo alive. */
+  private rewardNearMiss(x: number, y: number): void {
+    if (this.over || this.missWait > 0 || this.missesThisWave >= NEAR_MISS.perWave) return;
+    this.missWait = NEAR_MISS.wait;
+    this.missesThisWave++;
+    this.bonusScore += NEAR_MISS.score;
+    if (this.combo > 0) this.comboLeft = this.comboTime;
+    this.player.heal(this.items.healPerNearMiss);
+    this.events.push({ type: 'nearMiss', x, y });
+  }
+
   private stepClock(dt: number): void {
     this.clockWait = Math.max(0, this.clockWait - dt);
     if (this.frozen <= 0) return;
@@ -269,7 +330,8 @@ export class Run {
   result(): RunResult {
     const { player, waves } = this;
     return {
-      score: scoreOf(this.kills, waves.cleared),
+      score: scoreOf(this.kills, waves.cleared, this.bonusScore),
+      mode: this.mode,
       level: this.level,
       wave: waves.wave,
       wavesCleared: waves.cleared,
@@ -277,6 +339,9 @@ export class Run {
       kills: this.kills,
       damageDealt: this.damageDealt,
       damageTaken: this.damageTaken,
+      ownDamage: this.ownDamage,
+      bankKills: this.bankKills,
+      bestCombo: this.bestCombo,
       weapon: this.weapon.name,
       items: this.items.list(),
       attributes: {
@@ -319,6 +384,7 @@ export class Run {
 
   private announceWave(): void {
     const { wave } = this.waves;
+    this.missesThisWave = 0;
     this.events.push({ type: 'waveStarted', wave });
     const boss = bossFor(wave);
     if (boss) this.spawnBoss(boss);
@@ -380,13 +446,17 @@ export class Run {
         this.hurtPlayer(damage, x, y, Math.atan2(-dy, -dx), true);
       } else if (event.type === 'hitEnemy' && event.enemy.health > 0) {
         this.foes.knock(event.enemy, dx, dy, event.knockback);
-        this.damageEnemy(event.enemy, damage * this.items.damage, x, y, Math.atan2(dy, dx));
+        const banked = event.bounces > 0;
+        const boost = this.items.damage * (banked ? this.items.bankDamage : 1) * (1 + this.items.comboDamage * Math.min(this.combo, BANK.comboCap));
+        this.damageEnemy(event.enemy, damage * boost, x, y, Math.atan2(dy, dx), banked);
+      } else if (event.type === 'nearMiss') {
+        this.rewardNearMiss(x, y);
       }
     }
     this.bulletEvents.length = 0;
   }
 
-  private damageEnemy(enemy: Enemy, damage: number, x: number, y: number, angle: number): void {
+  private damageEnemy(enemy: Enemy, damage: number, x: number, y: number, angle: number, banked = false): void {
     if (enemy.health <= 0) return;
     this.damageDealt += Math.min(enemy.health, damage);
     enemy.health -= damage;
@@ -395,28 +465,30 @@ export class Run {
       this.kills++;
       this.tollCount++;
       if (!this.over) this.player.heal(this.items.healPerKill);
-      this.dropLoot(enemy);
+      if (banked) this.rewardBankShot(enemy.x, enemy.y);
+      if (!this.practice) this.dropLoot(enemy, banked ? 1 + BANK.xp : 1);
     }
     this.events.push({ type: died ? 'enemyDied' : 'enemyHit', enemy, x, y, angle });
   }
 
-  private dropLoot(enemy: Enemy): void {
+  private dropLoot(enemy: Enemy, bonus: number): void {
+    const xp = enemy.xp * bonus;
     if (!enemy.boss) {
-      this.gems.drop(enemy.x, enemy.y, enemy.xp);
+      this.gems.drop(enemy.x, enemy.y, xp);
       return;
     }
     // The fight is won: nothing already in the air may spoil it.
     this.foes.shots.length = 0;
     this.dropChest(enemy.x, enemy.y, enemy.boss.tier);
     if (enemy.boss.tier === 'mini') {
-      this.gems.drop(enemy.x, enemy.y, enemy.xp, true);
+      this.gems.drop(enemy.x, enemy.y, xp, true);
       return;
     }
     for (let i = 0; i < BOSS.gems; i++) {
       const angle = (i / BOSS.gems) * Math.PI * 2;
       const x = enemy.x + Math.cos(angle) * BOSS.gemScatter;
       const y = enemy.y + Math.sin(angle) * BOSS.gemScatter;
-      this.gems.drop(x, y, enemy.xp / BOSS.gems);
+      this.gems.drop(x, y, xp / BOSS.gems);
     }
   }
 
@@ -451,6 +523,8 @@ export class Run {
     const { player, items } = this;
     const amount = player.takeDamage(own ? raw * items.ownDamage : raw);
     this.damageTaken += amount;
+    if (own) this.ownDamage += amount;
+    if (this.practice) player.health = Math.max(player.health, player.maxHealth * TUTORIAL.minHealth);
     this.events.push({ type: 'playerHurt', x, y, angle, amount, own });
     if (this.over && items.count('spareHeartbeat') > 0) {
       items.remove('spareHeartbeat');

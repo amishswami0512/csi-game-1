@@ -15,13 +15,15 @@ const LOGO = `<svg viewBox="0 0 440 74" aria-hidden="true">
 </svg>`;
 
 export class MainMenu extends Screen {
-  constructor(best: RunResult | null, on: { play: () => void; howTo: () => void; codex: () => void; settings: () => void }) {
+  constructor(best: RunResult | null, chaosBest: RunResult | null, on: { play: () => void; chaos: () => void; tutorial: () => void; howTo: () => void; codex: () => void; settings: () => void }) {
     super('');
     this.root.classList.add('clear');
     this.panel.classList.add('title');
     el('h1', '', this.panel, 'Ricochet Survivors');
     el('div', 'logo', this.panel).innerHTML = LOGO;
     this.button('Play', on.play);
+    this.button('Chaos mode: bullets bounce 3 times', on.chaos, true);
+    this.button('Tutorial', on.tutorial, true);
     this.button('How to Play', on.howTo, true);
     this.button('Codex', on.codex, true);
     this.button('Settings', on.settings, true);
@@ -29,6 +31,8 @@ export class MainMenu extends Screen {
       ? `Best run: ${whole(best.score)} points, wave ${best.wave}, ${time(best.survivalTime)}`
       : 'No best run yet';
     el('p', 'best', this.panel, text);
+    if (chaosBest) el('p', 'muted', this.panel, `Chaos best: ${whole(chaosBest.score)} points, wave ${chaosBest.wave}`);
+    el('p', 'muted', this.panel, 'Needs a keyboard and mouse. There are no touch controls.');
   }
 }
 
@@ -44,11 +48,13 @@ export class HowToPlay extends Screen {
     };
     rule('safe', 'Fresh bullets are safe', 'They only hurt enemies.');
     rule('danger', 'Bounced bullets hurt you too', 'After one bounce they do half damage, to anyone. They vanish on the next wall or 1 second after firing.');
+    rule('bank', 'Bank shots pay', 'A kill by a bounced bullet gives bonus score and half as much XP again. Chain them for a combo. A bullet that just misses you scores too.');
     rule('key', 'WASD', 'Move. Your gun always fires towards the mouse, so mind the walls.');
     rule('key', 'R', 'Observation: automatically dodge bullets until its charges run out. It does not stop zombies touching you.');
     rule('key', 'Esc', 'Pause.');
     rule('gem', 'Collect crystals to level up', 'Pick one card each level. A weapon card replaces your gun.');
     rule('key', 'Chest', 'Every boss drops one. Walk into it for an item that lasts the whole run.');
+    el('p', 'muted', this.panel, 'Chaos mode is optional: bullets bounce up to 3 times there, and it keeps its own best run.');
     this.button('Back', back);
   }
 }

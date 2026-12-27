@@ -15,6 +15,8 @@ export interface Enemy {
   readonly radius: number;
   /** Underground: cannot be hit, touch the player or be seen. */
   hidden: boolean;
+  /** A tutorial ghost: only bounced bullets touch it. */
+  bankOnly?: boolean;
   readonly maxHealth: number;
   readonly speed: number;
   readonly damage: number;

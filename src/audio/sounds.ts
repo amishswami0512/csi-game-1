@@ -327,6 +327,19 @@ export const RECIPES: Record<SoundName, Recipe> = {
     for (const f of [587, 740, 880, 1175]) s.tone(0.55, 1.3, 'triangle', f, f, 0.3, 0.04);
     return 1.9;
   },
+  // A cue ball clack, then a bright ring that climbs with the combo.
+  bankShot(s, p) {
+    s.hiss(0, 0.03, 'bandpass', 2600, 1800, 3, 0.9);
+    s.tone(0, 0.05, 'triangle', 1400, 700, 0.8);
+    s.tone(0.03, 0.35, 'sine', 880 * p, 880 * p, 0.6);
+    s.tone(0.07, 0.4, 'sine', 1320 * p, 1320 * p, 0.45);
+    return 0.48;
+  },
+  nearMiss(s, p) {
+    s.hiss(0, 0.2, 'bandpass', 3400 * p, 900 * p, 2.2, 0.9, 0.05);
+    s.tone(0.05, 0.12, 'sine', 1560 * p, 1960 * p, 0.3);
+    return 0.22;
+  },
   travel(s) {
     s.hiss(0, 1.3, 'bandpass', 250, 2400, 1.2, 0.9, 0.5);
     s.tone(0, 1.2, 'sine', 70, 180, 0.7, 0.3);

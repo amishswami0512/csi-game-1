@@ -52,11 +52,19 @@ export class Effects {
   }
 
   damageText(x: number, y: number, amount: number, note = ''): void {
-    const { size, rise, duration } = FEEL.damageText;
+    this.floatText(x, y, `-${Math.max(1, Math.round(amount))}${note}`, FEEL.damageText, '#ffffff', '#c22f1d');
+  }
+
+  /** Good news about a ricochet, in gold. */
+  bankText(x: number, y: number, message: string): void {
+    this.floatText(x, y, message, FEEL.bankText, '#ffd97a', '#0f232c');
+  }
+
+  private floatText(
+    x: number, y: number, message: string, { size, rise, duration }: { size: number; rise: number; duration: number }, color: string, stroke: string,
+  ): void {
     const text = this.scene.add
-      .text(x, y, `-${Math.max(1, Math.round(amount))}${note}`, {
-        fontFamily: FONT, fontSize: size, fontStyle: 'bold', color: '#ffffff', stroke: '#c22f1d', strokeThickness: 6,
-      })
+      .text(x, y, message, { fontFamily: FONT, fontSize: size, fontStyle: 'bold', color, stroke, strokeThickness: 6 })
       .setOrigin(0.5)
       .setResolution(this.scene.cameras.main.zoom)
       .setDepth(DEPTH.effects);

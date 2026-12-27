@@ -20,6 +20,7 @@ export const COLOR = {
   fast: 0xffd34d,
   tank: 0x5f8dff,
   ranged: 0xff7ad9,
+  bank: 0xffd97a,
   boss: 0x7d4dff,
   bossTrim: 0xffe9b8,
   straw: 0xf2cf72,

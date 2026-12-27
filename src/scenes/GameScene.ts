@@ -4,7 +4,7 @@ import { ARENAS } from '../arena/layout';
 import { Music } from '../audio/Music';
 import { Sfx } from '../audio/Sfx';
 import { BulletView } from '../bullets/BulletView';
-import { ARENA, ARENA_ORDER, BOSS, CAMERA, FEEL, SIM, type ArenaId, type BossId } from '../config/balance';
+import { ARENA, ARENA_ORDER, BANK, BOSS, CAMERA, FEEL, SIM, TUTORIAL, type ArenaId, type BossId, type Mode } from '../config/balance';
 import { BOSS_COLOR, COLOR } from '../config/theme';
 import { lineAcross } from '../core/geometry';
 import { EnemyView } from '../enemies/EnemyView';
@@ -15,8 +15,10 @@ import { BOSS_LORE, type Cue } from '../lore/lore';
 import { Voice } from '../lore/Voice';
 import { loadKuro } from '../player/kuro';
 import { PlayerView } from '../player/PlayerView';
+import { markTutorialDone, tutorialDone } from '../run/progress';
 import { loadBest, saveIfBest } from '../run/results';
 import { Run, type RunEvent } from '../run/Run';
+import { Tutorial } from '../run/Tutorial';
 import { loadSettings, saveSettings } from '../run/settings';
 import { DebugPanel, debugEnabled } from '../ui/DebugPanel';
 import { GameOver } from '../ui/GameOver';
@@ -26,6 +28,7 @@ import { Codex } from '../ui/Codex';
 import { Hud } from '../ui/Hud';
 import { LevelUp } from '../ui/LevelUp';
 import { HowToPlay, MainMenu, PauseMenu, SettingsMenu } from '../ui/menus';
+import { TutorialPanel } from '../ui/TutorialPanel';
 import type { Screen } from '../ui/Screen';
 import { GemView } from '../xp/GemView';
 import { DEPTH } from './depth';
@@ -45,6 +48,13 @@ export class GameScene extends Phaser.Scene {
   private screen: Screen | null = null;
   /** False on the main menu, before a run has begun. */
   private playing = false;
+  private mode: Mode = 'normal';
+  /** Set while practising. */
+  private tutorial: Tutorial | null = null;
+  private lesson: TutorialPanel | null = null;
+  private practising = false;
+  private pulseWait = 0;
+  private outroLeft = 0;
   private run!: Run;
   private playerView!: PlayerView;
   private bulletView!: BulletView;
@@ -74,8 +84,10 @@ export class GameScene extends Phaser.Scene {
     document.addEventListener('click', onButton('uiClick'));
   }
 
-  init(data: { play?: boolean }): void {
+  init(data: { play?: boolean; mode?: Mode; tutorial?: boolean }): void {
     this.playing = data.play ?? false;
+    this.mode = data.mode ?? 'normal';
+    this.practising = data.tutorial ?? false;
   }
 
   preload(): void {
@@ -85,7 +97,7 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     this.sfx.prepare();
     this.arenaView = new ArenaView(this);
-    this.run = new Run(ARENAS[ARENA_ORDER[0]!], Math.random, true);
+    this.run = new Run(ARENAS[ARENA_ORDER[0]!], Math.random, true, { mode: this.practising ? 'normal' : this.mode, practice: this.practising });
     this.playerView = new PlayerView(this);
     this.bulletView = new BulletView(this);
     this.enemyView = new EnemyView(this);
@@ -96,7 +108,15 @@ export class GameScene extends Phaser.Scene {
     this.voice = new Voice();
     this.hud = new Hud(() => this.pause());
     this.hud.show(this.playing);
-    if (this.playing && debugEnabled()) this.debug = new DebugPanel(() => this.run);
+    if (this.practising) {
+      this.tutorial = new Tutorial(this.run);
+      this.outroLeft = TUTORIAL.outro;
+      this.pulseWait = 0;
+      this.lesson = new TutorialPanel(() => {
+        if (!this.screen) this.endTutorial();
+      });
+    }
+    if (this.playing && !this.practising && debugEnabled()) this.debug = new DebugPanel(() => this.run);
     this.cursor = this.drawCursor();
 
     this.keys = this.input.keyboard!.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D' }) as MoveKeys;
@@ -120,6 +140,9 @@ export class GameScene extends Phaser.Scene {
       this.hud.destroy();
       this.game.events.off('blur', this.pause, this);
       this.closeCards();
+      this.lesson?.destroy();
+      this.lesson = null;
+      this.tutorial = null;
       this.curtain?.destroy();
       this.curtain = null;
       this.debug?.destroy();
@@ -142,6 +165,7 @@ export class GameScene extends Phaser.Scene {
     const running = this.playing && !this.screen && !this.curtain;
     for (let i = 0; running && i < slices; i++) run.step(dt / slices, moveX, moveY);
     const now = this.time.now / 1000;
+    if (running) this.teach(dt);
     for (const event of run.events) this.show(event, now);
     run.events.length = 0;
     if (run.reward && !this.chestOpen) this.openChest(run.reward);
@@ -159,6 +183,34 @@ export class GameScene extends Phaser.Scene {
     this.hud.update(run);
     this.music.mood = !this.playing ? 'menu' : run.foes.enemies.some((e) => e.boss) ? 'boss' : 'fight';
     this.music.update();
+  }
+
+  /** Runs the tutorial: marks the target, shows the current lesson, then starts the real run. */
+  private teach(dt: number): void {
+    const { tutorial, run } = this;
+    if (!tutorial) return;
+    tutorial.update(run.events, dt);
+    this.lesson?.update(tutorial);
+    this.pulseWait -= dt;
+    if (tutorial.lesson === 'wall' && this.pulseWait <= 0) {
+      this.pulseWait = TUTORIAL.pulse;
+      const { x, y, w, h } = tutorial.target;
+      this.effects.wave(x + w / 2, y + h / 2, w, COLOR.bank);
+    }
+    if (!tutorial.finished) return;
+    run.foes.clear();
+    this.outroLeft -= dt;
+    if (this.outroLeft <= 0) this.endTutorial();
+  }
+
+  private endTutorial(): void {
+    markTutorialDone();
+    this.scene.restart({ play: true, mode: this.mode });
+  }
+
+  /** Newcomers practise first. */
+  private begin(mode: Mode): void {
+    this.scene.restart({ play: true, mode, tutorial: !tutorialDone() });
   }
 
   /** Turns something that happened in the simulation into sound and visuals. */
@@ -267,6 +319,16 @@ export class GameScene extends Phaser.Scene {
         effects.burst(player.x, player.y, 0, Math.PI, FEEL.gemPop, COLOR.gem);
         if (event.big) effects.wave(player.x, player.y, 140, COLOR.crystal);
         sfx.play(event.big ? 'crystal' : 'gem');
+        break;
+      case 'bankShot':
+        effects.bankText(event.x, event.y - 24, `Bank shot +${event.score}`);
+        effects.pop(event.x, event.y, FEEL.bankRing, COLOR.bank);
+        effects.burst(event.x, event.y, 0, Math.PI, FEEL.enemyHitSparks, COLOR.bank);
+        sfx.play('bankShot', 0, 0, 1 + FEEL.bankPitch * Math.min(event.combo - 1, BANK.comboCap));
+        break;
+      case 'nearMiss':
+        effects.bankText(player.x, player.y - player.radius - 22, 'Close!');
+        sfx.play('nearMiss');
         break;
       case 'levelUp':
         effects.pop(player.x, player.y, player.radius * 2.5, COLOR.gem);
@@ -377,8 +439,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private openMenu(): void {
-    this.open(new MainMenu(loadBest(), {
-      play: () => this.scene.restart({ play: true }),
+    this.open(new MainMenu(loadBest(), loadBest(localStorage, 'chaos'), {
+      play: () => this.begin('normal'),
+      chaos: () => this.begin('chaos'),
+      tutorial: () => this.scene.restart({ play: true, tutorial: true }),
       howTo: () => this.open(new HowToPlay(() => this.openMenu())),
       codex: () => this.open(new Codex(() => this.openMenu())),
       settings: () => this.openSettings(() => this.openMenu()),
@@ -403,7 +467,7 @@ export class GameScene extends Phaser.Scene {
       resume: () => this.open(null),
       codex: () => this.open(new Codex(reopen)),
       settings: () => this.openSettings(reopen),
-      restart: () => this.scene.restart({ play: true }),
+      restart: () => this.scene.restart({ play: true, mode: this.mode, tutorial: this.practising }),
       quit: () => this.scene.restart({ play: false }),
     }));
   }
@@ -445,8 +509,8 @@ export class GameScene extends Phaser.Scene {
     const result = run.result();
     const isBest = !run.debugUsed && saveIfBest(result);
     this.time.delayedCall(FEEL.gameOverDelay * 1000, () => {
-      this.open(new GameOver(result, loadBest(), isBest, {
-        restart: () => this.scene.restart({ play: true }),
+      this.open(new GameOver(result, loadBest(localStorage, result.mode), isBest, {
+        restart: () => this.scene.restart({ play: true, mode: this.mode }),
         quit: () => this.scene.restart({ play: false }),
       }));
     });

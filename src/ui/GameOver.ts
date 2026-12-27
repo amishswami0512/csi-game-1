@@ -8,7 +8,7 @@ import { Screen } from './Screen';
 
 export class GameOver extends Screen {
   constructor(result: RunResult, best: RunResult | null, isBest: boolean, on: { restart: () => void; quit: () => void }) {
-    super('Game over');
+    super(result.mode === 'chaos' ? 'Game over: Chaos mode' : 'Game over');
     el('div', 'score', this.panel, whole(result.score));
     if (isBest) el('p', 'best new', this.panel, 'New best score!');
     else el('p', 'best', this.panel, `Best: ${whole(best?.score ?? 0)}`);
@@ -21,6 +21,7 @@ export class GameOver extends Screen {
       ['Wave', whole(result.wave)], ['Survived', time(result.survivalTime)],
       ['Kills', whole(result.kills)], ['Level', whole(result.level)],
       ['Damage dealt', whole(result.damageDealt)], ['Damage taken', whole(result.damageTaken)],
+      ['Bank-shot kills', whole(result.bankKills)], ['Damage to yourself', whole(result.ownDamage)],
       ['Weapon', result.weapon], ['Max health', whole(a.maxHealth)],
       ['Defense', whole(a.defense)], ['Luck', whole(a.luck)],
       ['Fire rate', percent(a.dexterity)], ['Move speed', whole(a.moveSpeed)],

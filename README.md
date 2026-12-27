@@ -6,6 +6,8 @@ You are Kuro, the bell-ringer's dog, who buried the one part of the bell that ke
 
 ## How to play
 
+**You need a keyboard and mouse.** There are no touch controls. A short tutorial runs before your first game; you can skip it or replay it from the menu.
+
 | Control | Action |
 |---|---|
 | WASD | Move |
@@ -16,8 +18,10 @@ You are Kuro, the bell-ringer's dog, who buried the one part of the bell that ke
 
 - **Mint bullets are safe.** They only hurt enemies.
 - **Coral bullets hurt you too.** They have bounced once, do half damage, and vanish on the next wall.
+- **Bank shots pay.** Kill with a bounced bullet for bonus score and 50% more XP, and chain them for a combo. A coral bullet that just misses you scores too.
 - Every bullet is gone 1 second after you fire it.
 - Every 10 waves you travel to a new arena: a cemetery, a pirate ship, then Christmas in Antarctica.
+- **Chaos mode** is optional: bullets bounce up to 3 times, and it keeps its own best score.
 - Collect crystals to level up. Bosses come every 3 waves, with a bigger one every 10, and each drops a chest with an item.
 
 ## Run it on your computer

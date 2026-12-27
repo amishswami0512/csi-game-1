@@ -27,8 +27,7 @@ export function pickKind(wave: number, random: () => number): EnemyKind {
 }
 
 /** Finds an open spot a fair distance from the player. */
-export function pickSpawn(player: Vec, radius: number, rects: readonly Rect[], random: () => number): Vec {
-  const { min, max } = WAVES.spawnDistance;
+export function pickSpawn(player: Vec, radius: number, rects: readonly Rect[], random: () => number, { min, max }: { readonly min: number; readonly max: number } = WAVES.spawnDistance): Vec {
   const gap = radius + WAVES.spawnClearance;
   let fallback: Vec = { x: 0, y: 0 };
   let furthest = -1;
