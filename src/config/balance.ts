@@ -434,9 +434,8 @@ export const FEEL = {
   expiryFade: 0.12,
   dangerRingScale: 2.1,
   dangerPulseHz: 7,
-  /** Kuro's mouth: seconds held open and to shut, then how far the jaw drops and the head tips back, in radians. */
-  mouth: { hold: 0.08, close: 0.06, jaw: 0.72, tilt: 0.24 },
-  trot: { pace: 0.13, swing: 0.75, bob: 2.2 },
+  /** Longest time Kuro's mouth stays open after a shot. */
+  yawn: 0.16,
   recoil: 5,
   recoilRecover: 0.07,
   muzzleFlash: 0.05,

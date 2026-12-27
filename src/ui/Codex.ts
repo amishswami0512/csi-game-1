@@ -4,7 +4,7 @@ import { RARITY_COLOR } from '../config/theme';
 import { portrait } from '../enemies/art';
 import { ITEMS } from '../items/items';
 import { ARENA_LORE, BOSS_LORE, ENEMY_LORE, HERO, STORY } from '../lore/lore';
-import { dogPortrait } from '../player/dogArt';
+import { KURO } from '../player/kuro';
 import { el } from './dom';
 import { ITEM_ICON } from './icons';
 import { Screen } from './Screen';
@@ -26,7 +26,7 @@ function entry(body: HTMLElement, picture: HTMLElement | string, name: string, t
 const TABS: readonly (readonly [string, Fill])[] = [
   ['Story', (body) => STORY.forEach((text) => el('p', '', body, text))],
   ['Kuro', (body) => {
-    entry(body, dogPortrait(), HERO.name, HERO.role, HERO.bio[0]);
+    entry(body, `<img src="${KURO.yawn}" alt="Kuro, mid-yawn">`, HERO.name, HERO.role, HERO.bio[0]);
     el('p', '', body, HERO.bio[1]);
   }],
   ['Places', (body) => {

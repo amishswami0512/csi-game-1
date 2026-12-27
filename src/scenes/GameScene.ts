@@ -13,6 +13,7 @@ import { ChestView } from '../items/ChestView';
 import type { ItemInfo } from '../items/items';
 import { BOSS_LORE, type Cue } from '../lore/lore';
 import { Voice } from '../lore/Voice';
+import { loadKuro } from '../player/kuro';
 import { PlayerView } from '../player/PlayerView';
 import { loadBest, saveIfBest } from '../run/results';
 import { Run, type RunEvent } from '../run/Run';
@@ -75,6 +76,10 @@ export class GameScene extends Phaser.Scene {
 
   init(data: { play?: boolean }): void {
     this.playing = data.play ?? false;
+  }
+
+  preload(): void {
+    loadKuro(this);
   }
 
   create(): void {
@@ -145,7 +150,7 @@ export class GameScene extends Phaser.Scene {
     this.updateCamera(dt);
     this.updateAim();
     this.arenaView.update(now, dt, run.player);
-    this.playerView.update(dt, run.player, run.weapon.sound, run.observation, now);
+    this.playerView.update(dt, run.player, run.observation, now);
     this.enemyView.draw(run.foes.enemies, run.foes.shots, now);
     this.bulletView.draw(run.bullets.bullets, now);
     this.gemView.draw(run.gems.gems, now);

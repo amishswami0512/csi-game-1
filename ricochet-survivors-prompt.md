@@ -138,7 +138,7 @@ A mini-boss every 3 waves, and a major boss every 10 (3× health, faster attacks
 Every boss drops a chest holding one item, rolled with the odds above. Opening it pauses the run and plays an animation with the rarity's colour and sound, then shows the item's name and description. Owned items show on the HUD. At least two items per rarity. **[default effects, in `balance.ts`]** No item may add bounces or bullet lifetime. If the player owns every copy of a rarity's items, the roll steps down one rarity.
 
 ## Story
-The player is Kuro, a cream spitz based on the user's video of their dog (`kuro.mp4`). He fires from his mouth, which opens with every shot and closes before the next; he holds no gun. He buried the clapper of the Evening Bell that kept the dead of Low Vesper asleep. All names, bios and lines are original and live in `src/lore/lore.ts`. They appear in boss intros, short one-liners and a codex, and never slow play.
+The player is Kuro, shown as two photo cutouts from the user's video of their dog (`kuro.mp4`): mouth shut, and mid-yawn. The yawn shows with every shot and he shuts up before the next. It is meant to be funny, so he is not redrawn; this overrides the "drawn in code" rule for him only. He holds no gun. He buried the clapper of the Evening Bell that kept the dead of Low Vesper asleep. All names, bios and lines are original and live in `src/lore/lore.ts`. They appear in boss intros, short one-liners and a codex, and never slow play.
 
 ## Arenas
 Three arenas, 10 waves each, then round again **[default order]**:

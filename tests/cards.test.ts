@@ -4,7 +4,7 @@ import { applyCard, rollAttribute, rollCards, type Attribute } from '../src/card
 import { applyLevelLock, rarityOdds, rollRarity, rollWeapon } from '../src/cards/rarity';
 import { PISTOL, PLAYER, RARITIES, WEAPONS, xpToNext } from '../src/config/balance';
 import { Player } from '../src/player/Player';
-import { mouthOpen } from '../src/player/mouth';
+import { kuroFace } from '../src/player/kuro';
 import { Run } from '../src/run/Run';
 import { aimPellets, Gun } from '../src/weapons/Gun';
 import { GemSystem } from '../src/xp/GemSystem';
@@ -269,8 +269,8 @@ describe('weapons', () => {
 
   it.each(WEAPONS.map((w) => [w.name, w] as const))('%s: his mouth opens for each shot and closes in between', (_, w) => {
     const gap = 1 / w.shotsPerSecond;
-    expect(mouthOpen(0, gap)).toBe(1);
-    expect(mouthOpen(gap * 0.98, gap)).toBeLessThan(0.2);
+    expect(kuroFace(0, gap)).toBe('yawn');
+    expect(kuroFace(gap * 0.6, gap)).toBe('shut');
   });
 
   it('knockback and the Void Cannon move zombies, not bosses, and never into a wall', () => {

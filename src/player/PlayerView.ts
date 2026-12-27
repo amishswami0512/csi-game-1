@@ -1,39 +1,22 @@
 import type Phaser from 'phaser';
 import type { Observation } from '../abilities/Observation';
-import { FEEL, PLAYER, type ShotSound } from '../config/balance';
+import { FEEL, PLAYER } from '../config/balance';
 import { COLOR } from '../config/theme';
 import { DEPTH } from '../scenes/depth';
-import { DOG, JOINT, type DogPart } from './dogArt';
-import { mouthOpen } from './mouth';
+import { kuroFace, kuroKey } from './kuro';
 import type { Player } from './Player';
 
 interface Ghost { x: number; y: number; angle: number; life: number }
 
-/** How wide each weapon makes him open his mouth. */
-const BARK: Record<ShotSound, number> = {
-  pistol: 0.7, revolver: 0.85, smg: 0.65, shotgun: 1, burst: 0.7, rifle: 0.75, sniper: 1, plasma: 1, minigun: 0.95,
-  uzi: 0.65, hornet: 0.7, crossbow: 0.9, janus: 0.95, comet: 1, voidCannon: 1.15,
-};
-
+/** Texture pixels per game pixel in the cutouts. */
 const DETAIL = 3;
-/** Half the width of each part's texture. */
-const HALF = 32;
 
-type Image = Phaser.GameObjects.Image;
-
-/** Kuro. His head turns to aim and fires from the mouth; his body only ever faces left or right. */
+/** Kuro's real face. It turns to aim and yawns out every bullet. */
 export class PlayerView {
   private readonly shadow: Phaser.GameObjects.Ellipse;
   private readonly root: Phaser.GameObjects.Container;
-  private readonly body: Phaser.GameObjects.Container;
-  private readonly head: Phaser.GameObjects.Container;
-  /** Skull and hat, which tip back as the jaw drops. */
-  private readonly skull: Phaser.GameObjects.Container;
-  private readonly tail: Image;
-  private readonly legs: Image[];
-  private readonly jaw: Image;
-  private readonly hat: Image;
-  private readonly images: Image[] = [];
+  private readonly face: Phaser.GameObjects.Image;
+  private readonly hat: Phaser.GameObjects.Graphics;
   private readonly muzzle: Phaser.GameObjects.Star;
   /** Aura and afterimages, drawn on the floor in world space. */
   private readonly aura: Phaser.GameObjects.Graphics;
@@ -44,43 +27,24 @@ export class PlayerView {
   private sinceShot = 9;
   private shotGap = 9;
   private side = 1;
-  private stride = 0;
-  private walk = 0;
-  private lastX = 0;
-  private lastY = 0;
   private slideX = 0;
   private slideY = 0;
   private slideSide = 1;
 
-  constructor(private readonly scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene) {
     this.aura = scene.add.graphics().setDepth(DEPTH.player - 1);
-    this.shadow = scene.add.ellipse(0, 0, 46, 13, COLOR.shadow, 0.8).setDepth(DEPTH.player - 1);
-    this.tail = this.part('tail', ...JOINT.tail);
-    this.legs = JOINT.legs.map((x) => this.part('leg', x, JOINT.hip));
-    this.body = scene.add.container(0, 0, [this.tail, ...this.legs, this.part('body')]);
+    this.shadow = scene.add.ellipse(0, 0, 46, 34, COLOR.shadow, 0.6).setDepth(DEPTH.player - 1);
+    this.face = scene.add.image(0, 0, kuroKey('shut')).setScale(1 / DETAIL);
 
-    this.jaw = this.part('jaw', ...JOINT.jaw);
-    this.hat = this.part('hat').setVisible(false);
-    this.skull = scene.add.container(0, 0, [this.part('head'), this.hat]);
-    this.muzzle = scene.add.star(PLAYER.muzzle + 6, 2, 4, 4, 12, COLOR.safeCore).setVisible(false);
-    this.head = scene.add.container(0, 0, [this.muzzle, this.jaw, this.skull]);
-    this.root = scene.add.container(0, 0, [this.body, this.head]).setDepth(DEPTH.player);
-  }
+    // Worn while Observation is active: a straw hat with a ribbon.
+    this.hat = scene.add.graphics().setPosition(-2, -19).setRotation(-0.1).setVisible(false);
+    this.hat.fillStyle(COLOR.outline).fillEllipse(0, 0, 46, 11).fillEllipse(0, -5, 27, 25);
+    this.hat.fillStyle(COLOR.straw).fillEllipse(0, -5, 23, 21);
+    this.hat.fillStyle(COLOR.ribbon).fillRect(-11.5, -6, 23, 5);
+    this.hat.fillStyle(COLOR.straw).fillEllipse(0, 0, 42, 7);
 
-  private part(name: DogPart, x = 0, y = 0): Image {
-    const key = `dog-${name}`;
-    const { textures } = this.scene;
-    if (!textures.exists(key)) {
-      const texture = textures.createCanvas(key, HALF * 2 * DETAIL, HALF * 2 * DETAIL)!;
-      const ctx = texture.getContext();
-      ctx.scale(DETAIL, DETAIL);
-      ctx.translate(HALF, HALF);
-      DOG[name](ctx);
-      texture.refresh();
-    }
-    const image = this.scene.add.image(x, y, key).setScale(1 / DETAIL);
-    this.images.push(image);
-    return image;
+    this.muzzle = scene.add.star(PLAYER.muzzle + 8, 0, 4, 4, 12, COLOR.safeCore).setVisible(false);
+    this.root = scene.add.container(0, 0, [this.muzzle, this.face, this.hat]).setDepth(DEPTH.player);
   }
 
   shoot(): void {
@@ -115,7 +79,7 @@ export class PlayerView {
     this.aura.setVisible(false);
   }
 
-  update(dt: number, player: Player, weapon: ShotSound, observation: Observation, time: number): void {
+  update(dt: number, player: Player, observation: Observation, time: number): void {
     this.recoil *= Math.exp(-dt / FEEL.recoilRecover);
     this.muzzleTime -= dt;
     this.flashTime -= dt;
@@ -126,39 +90,18 @@ export class PlayerView {
     const x = player.x + this.slideX;
     const y = player.y + this.slideY;
 
-    // Turn around only once the aim is clearly on the other side, so he never flickers.
+    // Flip only once the aim is clearly on the other side, so he never flickers and is never upside down.
     const across = Math.cos(player.aim);
     if (across * this.side < -0.12) this.side = -this.side;
-    this.trot(dt, player, time);
-
-    const open = mouthOpen(this.sinceShot, this.shotGap) * BARK[weapon];
-    this.jaw.setRotation(open * FEEL.mouth.jaw);
-    this.skull.setRotation(-open * FEEL.mouth.tilt);
-    this.head.setPosition(-Math.cos(player.aim) * this.recoil, -Math.sin(player.aim) * this.recoil);
-    this.head.setRotation(player.aim).setScale(1, this.side);
-    this.body.setScale(this.side, 1);
-
-    this.shadow.setPosition(x - this.side * 11, y + 27);
-    this.root.setPosition(x, y);
-    this.muzzle.setVisible(this.muzzleTime > 0).setScale(BARK[weapon]);
-    for (const image of this.images) {
-      if (this.flashTime > 0) image.setTintFill(COLOR.danger);
-      else image.clearTint();
-    }
+    this.face.setTexture(kuroKey(kuroFace(this.sinceShot, this.shotGap)));
+    this.root.setPosition(x - across * this.recoil, y - Math.sin(player.aim) * this.recoil);
+    this.root.setRotation(player.aim).setScale(1, this.side);
+    this.shadow.setPosition(x + 5, y + 8);
+    this.muzzle.setVisible(this.muzzleTime > 0);
+    if (this.flashTime > 0) this.face.setTintFill(COLOR.danger);
+    else this.face.clearTint();
     this.hat.setVisible(observation.active);
     this.drawAura(dt, x, y, observation, time);
-  }
-
-  /** Legs swing with the ground covered; the tail wags whatever happens. */
-  private trot(dt: number, player: Player, time: number): void {
-    const moved = Math.min(Math.hypot(player.x - this.lastX, player.y - this.lastY), 12);
-    this.lastX = player.x;
-    this.lastY = player.y;
-    this.stride += moved * FEEL.trot.pace;
-    if (dt > 0) this.walk += (Math.min(1, moved / dt / PLAYER.speed) - this.walk) * Math.min(1, dt * 14);
-    this.legs.forEach((leg, i) => leg.setRotation(Math.sin(this.stride + (i % 3 === 0 ? 0 : Math.PI)) * FEEL.trot.swing * this.walk));
-    this.body.y = -Math.abs(Math.sin(this.stride)) * FEEL.trot.bob * this.walk;
-    this.tail.setRotation(Math.sin(time * 9) * 0.16);
   }
 
   /** A turning ring with one bright pip for each dodge left. */
@@ -174,9 +117,6 @@ export class PlayerView {
       g.lineStyle(2, COLOR.safeCore, alpha).strokeCircle(ghost.x, ghost.y, PLAYER.radius);
     }
     this.ghosts.length = kept;
-    // The circle that can be hit.
-    g.fillStyle(COLOR.player, 0.12).fillCircle(x, y, PLAYER.radius + 2);
-    g.lineStyle(2, COLOR.player, 0.6).strokeCircle(x, y, PLAYER.radius + 2);
     if (!observation.active) return;
 
     const { radius, spin } = FEEL.aura;

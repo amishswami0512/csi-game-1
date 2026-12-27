@@ -6,7 +6,7 @@ export const HERO = {
   name: 'Kuro',
   role: 'The bell-ringer\'s dog, Low Vesper',
   bio: [
-    'Cream, fluffy and never once at fault. Whatever Kuro picks up, he barks straight back out, bullets included. He maintains that every bad bounce was on purpose.',
+    'Cream, fluffy and never once at fault. Whatever Kuro picks up, he yawns straight back out, bullets included. He maintains that every bad bounce was on purpose.',
     'He was left to guard the Evening Bell for a single afternoon. He napped, he yawned, and he would rather not discuss the rest.',
   ],
 } as const;
@@ -15,7 +15,7 @@ export const STORY: readonly string[] = [
   'In the town of Low Vesper, the dead were never any trouble. Each dusk the Evening Bell rang once, and everyone under the grass took the hint and stayed there.',
   'Then Kuro noticed that the bell\'s clapper looked a great deal like a bone. He buried it somewhere safe, and forgot where.',
   'That night the bell swung without a sound. The dead sat up, waited politely, and climbed out to ask what was going on.',
-  'Now he is shut in the Echo Yard with all of them. Its walls are cast from old bell metal, so whatever you send out comes straight back. It is a terrible place to bark bullets. It is also the last place he remembers digging.',
+  'Now he is shut in the Echo Yard with all of them. Its walls are cast from old bell metal, so whatever you send out comes straight back. It is a terrible place to yawn bullets. It is also the last place he remembers digging.',
 ];
 
 export const ENEMY_LORE: Record<EnemyKind, { readonly name: string; readonly bio: string }> = {
@@ -90,7 +90,7 @@ export const LINES: Record<Cue, readonly string[]> = {
   yard: ['Home again. Mostly dead, but home.', 'I never thought I would miss this place.'],
   ship: ['So many planks. So much to sniff.', 'Permission to come aboard? No? Too late.'],
   snow: ['Why does everyone get a present except me?', 'Ice bounces. Of course it does.'],
-  ownHit: ['I meant to do that.', 'That one was a warning. To me.', 'Whose side are you on?', 'Ow. Good bark, though.', 'We talked about this, bullet.'],
+  ownHit: ['I meant to do that.', 'That one was a warning. To me.', 'Whose side are you on?', 'Ow. Good yawn, though.', 'We talked about this, bullet.'],
   lowHealth: ['I have had worse. I have not, actually.', 'Still upright. Mostly.', 'This is fine. Is this fine?'],
   waveClear: ['Lovely. Stay down this time.', 'And that is why we knock.', 'Quick breather. Very quick.', 'Has anyone seen a clapper? Bone-shaped?'],
   miniDown: ['Lost property is that way.', 'Who is a good boy? Correct.', 'Rest now. I mean it.'],

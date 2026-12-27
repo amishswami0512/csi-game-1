@@ -46,5 +46,5 @@ Full spec: `ricochet-survivors-prompt.md`. It is kept up to date with later deci
 5. Consumed on hitting an enemy or the player. Piercing, homing and pull work only before the bounce.
 6. Bounced bullets change colour, trail and sound.
 - Self-damage = weapon damage x 50% x (1 - Defense / (Defense + 50)), with no invulnerability frames.
-- The player is Kuro the dog: `dogArt.ts` (parts), `mouth.ts` (jaw timing), `PlayerView.ts`. `kuro.mp4` is a home video: git-ignored on purpose, never publish it.
+- The player is Kuro the dog: two photo cutouts in `src/assets/` swapped by `src/player/kuro.ts`. The photos are the joke, so don't redraw him. `kuro.mp4` is a home video: git-ignored on purpose, never publish it.
 - Shots start at the player's centre and sweep to the muzzle, so guns cannot shoot through walls.

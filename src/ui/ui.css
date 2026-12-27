@@ -74,7 +74,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .codex-body { height: min(440px, 52vh); margin-bottom: 18px; overflow-y: auto; line-height: 1.5; }
 .codex-body p { max-width: 62ch; margin: 12px 0; }
 .entry { display: grid; grid-template-columns: 92px 1fr; gap: 18px; align-items: center; padding: 14px 0; border-bottom: 1px solid rgb(159 186 194 / 0.22); }
-.entry canvas, .entry > svg { width: 92px; height: 92px; }
+.entry canvas, .entry > img { width: 92px; height: 92px; }
 .entry h2 { margin: 0; font-size: 20px; }
 .entry p { margin: 4px 0 0; }
 .entry .hud-item { justify-self: center; width: 58px; height: 58px; padding: 6px; }
