@@ -40,8 +40,7 @@ export class Gun {
 
 /** Directions for one shot. Pellets fan evenly across the cone with a little scatter; single bullets land anywhere in it. */
 export function aimPellets(aim: number, weapon: WeaponStats, random: () => number): number[] {
-  const { pellets, spread, rear } = weapon;
+  const { pellets, spread } = weapon;
   const slot = spread / pellets;
-  const front = Array.from({ length: pellets }, (_, i) => aim - spread / 2 + slot * (i + random()));
-  return rear ? [...front, ...front.map((a) => a + Math.PI)] : front;
+  return Array.from({ length: pellets }, (_, i) => aim - spread / 2 + slot * (i + random()));
 }

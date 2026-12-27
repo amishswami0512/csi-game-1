@@ -52,7 +52,7 @@ The player holds one weapon. Choosing a weapon card replaces it. All weapons hav
 | Assault Rifle | Rare | 22 | 6 | 750 | All-rounder |
 | Sniper | Rare | 90 | 0.9 | 1100 | Pierces enemies before bouncing |
 | Crossbow | Rare | 72 | 1.3 | 900 | Pierces one enemy, knocks back |
-| Janus | Rare | 24 × 2 | 3.2 | 680 | Fires forwards and backwards at once |
+| Janus | Rare | 24 × 2 | 3.2 | 680 | Double-barrelled: two shots side by side, both forwards |
 | Plasma Rifle | Epic | 120 | 4 | 650 | Large bullets, pierces one enemy. Clearly stronger than every Rare and lower gun |
 | Comet Sling | Epic | 210 | 2.1 | 260, speeding up to 1500 | Knocks back |
 | Minigun | Legendary | 80 | 16 | 750 | Spins up, wide spread |
@@ -138,7 +138,7 @@ A mini-boss every 3 waves, and a major boss every 10 (3× health, faster attacks
 Every boss drops a chest holding one item, rolled with the odds above. Opening it pauses the run and plays an animation with the rarity's colour and sound, then shows the item's name and description. Owned items show on the HUD. At least two items per rarity. **[default effects, in `balance.ts`]** No item may add bounces or bullet lifetime. If the player owns every copy of a rarity's items, the roll steps down one rarity.
 
 ## Story
-Dot Merriweather, a bell-ringer's apprentice, lost the clapper of the Evening Bell that kept the dead of Low Vesper asleep. All names, bios and lines are original and live in `src/lore/lore.ts`. They appear in boss intros, short one-liners and a codex, and never slow play.
+The player is Kuro, a cream spitz based on the user's video of their dog (`kuro.mp4`). He fires from his mouth, which opens with every shot and closes before the next; he holds no gun. He buried the clapper of the Evening Bell that kept the dead of Low Vesper asleep. All names, bios and lines are original and live in `src/lore/lore.ts`. They appear in boss intros, short one-liners and a codex, and never slow play.
 
 ## Arenas
 Three arenas, 10 waves each, then round again **[default order]**:

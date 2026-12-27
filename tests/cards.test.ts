@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { BulletSystem, type BulletEvent, type Circle } from '../src/bullets/BulletSystem';
 import { applyCard, rollAttribute, rollCards, type Attribute } from '../src/cards/cards';
 import { applyLevelLock, rarityOdds, rollRarity, rollWeapon } from '../src/cards/rarity';
-import { PISTOL, RARITIES, WEAPONS, xpToNext } from '../src/config/balance';
+import { PISTOL, PLAYER, RARITIES, WEAPONS, xpToNext } from '../src/config/balance';
 import { Player } from '../src/player/Player';
+import { mouthOpen } from '../src/player/mouth';
 import { Run } from '../src/run/Run';
 import { aimPellets, Gun } from '../src/weapons/Gun';
 import { GemSystem } from '../src/xp/GemSystem';
@@ -209,7 +210,7 @@ describe('weapons', () => {
     expect(sys.bullets).toHaveLength(0);
   });
 
-  const dps = (w: (typeof WEAPONS)[number]) => w.damage * w.pellets * w.burst * w.shotsPerSecond * (w.rear ? 2 : 1);
+  const dps = (w: (typeof WEAPONS)[number]) => w.damage * w.pellets * w.burst * w.shotsPerSecond * w.barrels;
 
   it('the Plasma Rifle beats every Rare and lower gun, and Legendaries beat it', () => {
     const plasma = weapon('Plasma Rifle');
@@ -253,9 +254,23 @@ describe('weapons', () => {
     }
   });
 
-  it('Janus fires both ways', () => {
-    const [front, back] = aimPellets(1, weapon('Janus'), () => 0.5);
-    expect(back! - front!).toBeCloseTo(Math.PI);
+  it('Janus fires two shots side by side, both forwards', () => {
+    const run = new Run([], seeded(4));
+    run.weapon = weapon('Janus');
+    run.player.aim = 0.7;
+    for (let i = 0; i < 60 && run.bullets.bullets.length === 0; i++) run.step(1 / 120, 0, 0);
+    const [a, b] = run.bullets.bullets;
+    expect(run.bullets.bullets).toHaveLength(2);
+    for (const { dx, dy } of [a!, b!]) expect(Math.atan2(dy, dx)).toBeCloseTo(0.7);
+    expect(Math.hypot(a!.x - b!.x, a!.y - b!.y)).toBeCloseTo(PLAYER.barrelGap);
+    // The line between them is square to the aim.
+    expect((a!.x - b!.x) * a!.dx + (a!.y - b!.y) * a!.dy).toBeCloseTo(0);
+  });
+
+  it.each(WEAPONS.map((w) => [w.name, w] as const))('%s: his mouth opens for each shot and closes in between', (_, w) => {
+    const gap = 1 / w.shotsPerSecond;
+    expect(mouthOpen(0, gap)).toBe(1);
+    expect(mouthOpen(gap * 0.98, gap)).toBeLessThan(0.2);
   });
 
   it('knockback and the Void Cannon move zombies, not bosses, and never into a wall', () => {

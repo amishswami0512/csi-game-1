@@ -1,14 +1,14 @@
 import { VOICE } from '../config/balance';
 import { LINES, type Cue } from './lore';
 
-/** Decides when Dot speaks: not too often, and never the same line twice in a row. */
+/** Decides when Kuro speaks: not too often, and never the same line twice in a row. */
 export class Voice {
   private quietUntil = 0;
   private last = '';
 
   constructor(private readonly random: () => number = Math.random) {}
 
-  /** Returns a line, or null if she keeps it to herself. Big moments ignore the wait. */
+  /** Returns a line, or null if he keeps it to himself. Big moments ignore the wait. */
   say(cue: Cue, now: number): string | null {
     const { gap, chance, always } = VOICE;
     if (!always.includes(cue)) {

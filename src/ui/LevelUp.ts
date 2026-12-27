@@ -21,7 +21,7 @@ const EMBLEM: Record<Attribute, string> = {
   maxHealth: '♥', defense: '◆', luck: '♣', dexterity: '»', moveSpeed: '➤', dodgeCharges: '◉', dodgeCooldown: '◉',
 };
 
-const bulletsPerPull = (w: WeaponStats): number => w.pellets * w.burst * (w.rear ? 2 : 1);
+const bulletsPerPull = (w: WeaponStats): number => w.pellets * w.burst * w.barrels;
 
 function damageText(w: WeaponStats): string {
   return bulletsPerPull(w) > 1 ? `${w.damage} × ${bulletsPerPull(w)}` : String(w.damage);

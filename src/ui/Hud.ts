@@ -143,10 +143,10 @@ export class Hud {
     this.bannerBox.classList.add('show');
   }
 
-  /** One of Dot's lines, along the bottom and out of the way. */
+  /** One of Kuro's lines, along the bottom and out of the way. */
   say(line: string): void {
     this.speech.replaceChildren();
-    el('b', '', this.speech, HERO.name.split(' ')[0]);
+    el('b', '', this.speech, HERO.name);
     el('span', '', this.speech, line);
     this.speech.style.setProperty('--time', `${VOICE.showTime}s`);
     this.speech.classList.remove('show');

@@ -3,19 +3,19 @@ import type { ArenaId, BossId, EnemyKind } from '../config/balance';
 /** Everything the game says about its world. Nothing here affects play. */
 
 export const HERO = {
-  name: 'Dot Merriweather',
-  role: 'Bell-ringer\'s apprentice, Low Vesper',
+  name: 'Kuro',
+  role: 'The bell-ringer\'s dog, Low Vesper',
   bio: [
-    'Cheerful, stubborn and never once at fault. Dot talks to her bullets, apologises to the furniture, and maintains that every bad bounce was on purpose.',
-    'She was left in charge of the Evening Bell for a single afternoon. She does not like to discuss the afternoon.',
+    'Cream, fluffy and never once at fault. Whatever Kuro picks up, he barks straight back out, bullets included. He maintains that every bad bounce was on purpose.',
+    'He was left to guard the Evening Bell for a single afternoon. He napped, he yawned, and he would rather not discuss the rest.',
   ],
 } as const;
 
 export const STORY: readonly string[] = [
   'In the town of Low Vesper, the dead were never any trouble. Each dusk the Evening Bell rang once, and everyone under the grass took the hint and stayed there.',
-  'Then Dot took out the bell\'s clapper to give it a polish, put it down for a moment, and lost it.',
+  'Then Kuro noticed that the bell\'s clapper looked a great deal like a bone. He buried it somewhere safe, and forgot where.',
   'That night the bell swung without a sound. The dead sat up, waited politely, and climbed out to ask what was going on.',
-  'Dot has locked herself in the Echo Yard with all of them. Its walls are cast from old bell metal, so whatever you send out comes straight back. It is a terrible place for a gun. It is also the last place she remembers having the clapper.',
+  'Now he is shut in the Echo Yard with all of them. Its walls are cast from old bell metal, so whatever you send out comes straight back. It is a terrible place to bark bullets. It is also the last place he remembers digging.',
 ];
 
 export const ENEMY_LORE: Record<EnemyKind, { readonly name: string; readonly bio: string }> = {
@@ -51,7 +51,7 @@ export interface BossLore {
 export const BOSS_LORE: Record<BossId, BossLore> = {
   warden: {
     name: 'The Warden', title: 'Keeper of the cemetery gate',
-    bio: 'Forty years at the gate and not one escape, until Dot. Charges in straight lines because he has never had to turn a corner. If he hits a wall, he needs a moment.',
+    bio: 'Forty years at the gate and not one escape, until Kuro. Charges in straight lines because he has never had to turn a corner. If he hits a wall, he needs a moment.',
     intro: 'Nobody leaves. Nobody. Sit down.',
   },
   lamplighter: {
@@ -76,7 +76,7 @@ export const BOSS_LORE: Record<BossId, BossLore> = {
   },
   magistrate: {
     name: 'The Hollow Magistrate', title: 'Presiding over nothing',
-    bio: 'There is nobody inside the robes, which has not slowed the paperwork. He has already found Dot guilty. His rulings fall across the whole yard, walls or no walls.',
+    bio: 'There is nobody inside the robes, which has not slowed the paperwork. He has already found Kuro guilty. His rulings fall across the whole yard, walls or no walls.',
     intro: 'Guilty. Now, the charges.',
   },
 };
@@ -84,27 +84,27 @@ export const BOSS_LORE: Record<BossId, BossLore> = {
 export type Cue =
   | 'start' | ArenaId | 'ownHit' | 'lowHealth' | 'waveClear' | 'miniDown' | 'majorDown' | 'dodge' | 'legendary' | 'chest' | 'revive' | 'timeStop';
 
-/** Dot's one-liners. */
+/** Kuro's one-liners. */
 export const LINES: Record<Cue, readonly string[]> = {
-  start: ['Right. Nobody panic. Especially me.', 'It is in here somewhere. Probably.', 'Evening, all. Back to bed, please.'],
+  start: ['Right. Nobody panic. Especially me.', 'It is in here somewhere. Probably.', 'Evening, all. Sit. Stay.'],
   yard: ['Home again. Mostly dead, but home.', 'I never thought I would miss this place.'],
-  ship: ['I get seasick, by the way.', 'Permission to come aboard? No? Too late.'],
+  ship: ['So many planks. So much to sniff.', 'Permission to come aboard? No? Too late.'],
   snow: ['Why does everyone get a present except me?', 'Ice bounces. Of course it does.'],
-  ownHit: ['I meant to do that.', 'That one was a warning. To me.', 'Whose side are you on?', 'Ow. Good shot, though.', 'We talked about this, bullet.'],
+  ownHit: ['I meant to do that.', 'That one was a warning. To me.', 'Whose side are you on?', 'Ow. Good bark, though.', 'We talked about this, bullet.'],
   lowHealth: ['I have had worse. I have not, actually.', 'Still upright. Mostly.', 'This is fine. Is this fine?'],
-  waveClear: ['Lovely. Stay down this time.', 'And that is why we knock.', 'Quick breather. Very quick.', 'Has anyone seen a clapper? No?'],
-  miniDown: ['Lost property is that way.', 'I will put that in the logbook.', 'Rest now. I mean it.'],
-  majorDown: ['The bell is going to hear about this.', 'And he had such lovely manners.', 'Somebody tell my teacher I am doing great.'],
+  waveClear: ['Lovely. Stay down this time.', 'And that is why we knock.', 'Quick breather. Very quick.', 'Has anyone seen a clapper? Bone-shaped?'],
+  miniDown: ['Lost property is that way.', 'Who is a good boy? Correct.', 'Rest now. I mean it.'],
+  majorDown: ['The bell is going to hear about this.', 'And he had such lovely manners.', 'Somebody owes me a biscuit.'],
   dodge: ['Missed me.', 'I can hear you coming.'],
-  legendary: ['Oh, that is coming home with me.', 'Finders, keepers, ringers.'],
-  chest: ['Ooh. Lost property.', 'Mine now. I will sign for it.'],
-  revive: ['Not on my shift.'],
-  timeStop: ['Everybody hold still. Thank you.'],
+  legendary: ['Oh, that is coming home with me.', 'I am never dropping this. Never.'],
+  chest: ['Ooh. Lost property.', 'Mine now. I licked it.'],
+  revive: ['Not until I get my walk.'],
+  timeStop: ['Everybody stay. Good.'],
 };
 
 export const LAST_WORDS: readonly string[] = [
-  'Dot would like it noted that the wall started it.',
-  'Dot is only resting. The irony is not lost on her.',
+  'Kuro would like it noted that the wall started it.',
+  'Kuro is only napping. The irony is not lost on him.',
   'The bell stays quiet. For now.',
   'Somewhere in the yard, a clapper is laughing.',
 ];

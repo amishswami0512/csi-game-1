@@ -2,7 +2,7 @@
 
 A top-down wave survival shooter for the browser, with one twist: **your own bouncing bullets can hurt you.**
 
-You are Dot Merriweather, a bell-ringer's apprentice who lost the one part of the bell that kept the dead asleep. Now you are locked in a yard where every shot comes back.
+You are Kuro, the bell-ringer's dog, who buried the one part of the bell that kept the dead asleep. Now you are shut in a yard where every bullet you bark comes back.
 
 ## How to play
 

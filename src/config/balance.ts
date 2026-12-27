@@ -78,6 +78,8 @@ export const PLAYER = {
   accelTime: 0.045,
   /** Distance from the player's centre at which bullets appear. */
   muzzle: 24,
+  /** Distance between side-by-side barrels. */
+  barrelGap: 13,
   startHealth: 100,
   startDefense: 0,
 } as const;
@@ -142,8 +144,8 @@ export interface WeaponStats {
   readonly homing: number;
   /** Drags enemies near its path towards it, in px/s. Only until it bounces. */
   readonly pull: number;
-  /** Fires the same shot backwards too. */
-  readonly rear: boolean;
+  /** Barrels side by side. Each fires the full shot, straight ahead. */
+  readonly barrels: number;
   readonly look: BulletLook;
   /** Seconds to reach full fire rate after picking it up. */
   readonly spinUp: number;
@@ -156,7 +158,7 @@ const weapon = (
 ): WeaponStats => ({
   name, rarity, damage, shotsPerSecond, bulletSpeed, note,
   bulletRadius: 5, pellets: 1, burst: 1, spread: 0, pierce: 0, spinUp: 0, sound: 'pistol',
-  knockback: 0, accel: 0, homing: 0, pull: 0, rear: false, look: 'round', ...extra,
+  knockback: 0, accel: 0, homing: 0, pull: 0, barrels: 1, look: 'round', ...extra,
 });
 
 export const PISTOL = weapon('Pistol', 'Common', 20, 3, 600, 'Steady and simple');
@@ -172,7 +174,7 @@ export const WEAPONS: readonly WeaponStats[] = [
   weapon('Assault Rifle', 'Rare', 22, 6, 750, 'Good at everything', { spread: 0.05, sound: 'rifle' }),
   weapon('Sniper', 'Rare', 90, 0.9, 1100, 'Pierces enemies until it bounces', { pierce: Infinity, sound: 'sniper' }),
   weapon('Crossbow', 'Rare', 72, 1.3, 900, 'Heavy bolts throw enemies back and pierce one', { pierce: 1, knockback: 520, look: 'bolt', sound: 'crossbow' }),
-  weapon('Janus', 'Rare', 24, 3.2, 680, 'Fires forwards and backwards at once', { rear: true, sound: 'janus' }),
+  weapon('Janus', 'Rare', 24, 3.2, 680, 'Double-barrelled: two shots side by side', { barrels: 2, sound: 'janus' }),
   weapon('Plasma Rifle', 'Epic', 120, 4, 650, 'Large bullets that pierce one enemy', { bulletRadius: 11, pierce: 1, sound: 'plasma' }),
   weapon('Comet Sling', 'Epic', 210, 2.1, 260, 'Starts slow, then races away and hits like a cart', { bulletRadius: 9, accel: 1500, knockback: 300, look: 'comet', sound: 'comet' }),
   weapon('Minigun', 'Legendary', 80, 16, 750, 'Spins up, wide spread', { bulletRadius: 4, spread: 0.32, spinUp: 1.5, sound: 'minigun' }),
@@ -385,7 +387,7 @@ export const BOSS_ORDER: Record<BossTier, readonly BossId[]> = {
 /** The widest boss. Boss pathfinding leaves room for it. */
 export const MAX_BOSS_RADIUS = Math.max(...Object.values(BOSSES).map((b) => b.radius));
 
-/** Dot's one-liners. */
+/** Kuro's one-liners. */
 export const VOICE: {
   readonly gap: number; readonly showTime: number;
   readonly chance: Partial<Record<Cue, number>>; readonly always: readonly Cue[];
@@ -432,6 +434,9 @@ export const FEEL = {
   expiryFade: 0.12,
   dangerRingScale: 2.1,
   dangerPulseHz: 7,
+  /** Kuro's mouth: seconds held open and to shut, then how far the jaw drops and the head tips back, in radians. */
+  mouth: { hold: 0.08, close: 0.06, jaw: 0.72, tilt: 0.24 },
+  trot: { pace: 0.13, swing: 0.75, bob: 2.2 },
   recoil: 5,
   recoilRecover: 0.07,
   muzzleFlash: 0.05,

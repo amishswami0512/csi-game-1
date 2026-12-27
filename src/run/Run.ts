@@ -359,7 +359,12 @@ export class Run {
     };
     for (let shots = this.gun.update(dt, weapon, player.dexterity); shots > 0; shots--) {
       for (const angle of aimPellets(player.aim, weapon, this.random)) {
-        this.bullets.fire(player.x, player.y, angle, spec, PLAYER.muzzle, player, this.foes.enemies, this.bulletEvents);
+        for (let i = 0; i < weapon.barrels; i++) {
+          const aside = (i - (weapon.barrels - 1) / 2) * PLAYER.barrelGap;
+          const x = player.x - Math.sin(angle) * aside;
+          const y = player.y + Math.cos(angle) * aside;
+          this.bullets.fire(x, y, angle, spec, PLAYER.muzzle, player, this.foes.enemies, this.bulletEvents);
+        }
       }
       this.events.push({ type: 'fired' });
     }

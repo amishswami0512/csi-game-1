@@ -4,15 +4,10 @@ import { RARITY_COLOR } from '../config/theme';
 import { portrait } from '../enemies/art';
 import { ITEMS } from '../items/items';
 import { ARENA_LORE, BOSS_LORE, ENEMY_LORE, HERO, STORY } from '../lore/lore';
+import { dogPortrait } from '../player/dogArt';
 import { el } from './dom';
 import { ITEM_ICON } from './icons';
 import { Screen } from './Screen';
-
-const DOT = `<svg viewBox="0 0 92 92" aria-hidden="true" stroke="#0f232c" stroke-width="3">
-  <rect x="58" y="42" width="30" height="13" rx="3" fill="#f1e3c8"/><circle cx="44" cy="50" r="27" fill="#3fd6b0"/>
-  <ellipse cx="42" cy="30" rx="38" ry="10" fill="#f2c14e"/><path d="M22 28c0-26 40-26 40 0z" fill="#f2c14e"/><path d="M22 28h40v-6H22z" fill="#c9485b"/>
-  <circle cx="50" cy="48" r="2.5" fill="#0f232c"/><circle cx="62" cy="48" r="2.5" fill="#0f232c"/><path d="M50 58q7 6 13-1" fill="none"/>
-</svg>`;
 
 const LANDMARK: Record<ArenaId, PropKind> = { yard: 'bell', ship: 'mainmast', snow: 'tree' };
 
@@ -30,8 +25,8 @@ function entry(body: HTMLElement, picture: HTMLElement | string, name: string, t
 
 const TABS: readonly (readonly [string, Fill])[] = [
   ['Story', (body) => STORY.forEach((text) => el('p', '', body, text))],
-  ['Dot', (body) => {
-    entry(body, DOT, HERO.name, HERO.role, HERO.bio[0]);
+  ['Kuro', (body) => {
+    entry(body, dogPortrait(), HERO.name, HERO.role, HERO.bio[0]);
     el('p', '', body, HERO.bio[1]);
   }],
   ['Places', (body) => {

@@ -13,7 +13,7 @@ it('every enemy and boss has a unique name and a short bio', () => {
   for (const { bio } of all) expect(bio.length).toBeLessThan(230);
 });
 
-it('Dot keeps quiet between lines, except for big moments, and does not repeat herself', () => {
+it('Kuro keeps quiet between lines, except for big moments, and does not repeat himself', () => {
   const voice = new Voice(seeded(2));
   expect(voice.say('start', 0)).toBeTruthy();
   expect(voice.say('lowHealth', VOICE.gap - 1)).toBeNull();
