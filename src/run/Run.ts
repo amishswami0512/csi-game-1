@@ -1,7 +1,7 @@
 import { BulletSystem, type BulletEvent } from '../bullets/BulletSystem';
 import { Observation } from '../abilities/Observation';
 import { applyCard, rollCards, type Card } from '../cards/cards';
-import { ARENA, ARENA_ORDER, BANK, BOSS, BOSSES, BULLET, BULLET_AI, CHAOS, CHEST, ENEMIES, GEMS, ITEM, LEVEL, NEAR_MISS, PISTOL, PLAYER, TRAVEL, TUTORIAL, WAVES, WEAPONS, xpToNext, type ArenaId, type BossId, type BossTier, type Mode, type Rarity, type WeaponStats } from '../config/balance';
+import { ARENA, ARENA_ORDER, BANK, BOSS, BOSSES, BULLET_AI, CHEST, ENEMIES, GEMS, ITEM, LEVEL, MODES, NEAR_MISS, PISTOL, PLAYER, TRAVEL, TUTORIAL, WAVES, WEAPONS, xpToNext, type ArenaId, type BossId, type BossTier, type Mode, type ModeRules, type Rarity, type WeaponStats } from '../config/balance';
 import { ARENAS, arenaFor } from '../arena/layout';
 import { pushOut, type Rect } from '../core/geometry';
 import { EnemySystem, type Enemy, type EnemyEvent } from '../enemies/EnemySystem';
@@ -27,7 +27,7 @@ export type RunEvent =
   | { type: 'chestDropped' | 'chestTouched'; x: number; y: number }
   | { type: 'timeStopped' | 'timeResumed' | 'revived' }
   | { type: 'toll'; radius: number }
-  /** A kill by a bounced bullet, and the points it earned. */
+  /** A hit by a bounced bullet, and the points it earned. */
   | { type: 'bankShot'; x: number; y: number; combo: number; score: number }
   | { type: 'nearMiss'; x: number; y: number }
   | { type: 'levelUp'; level: number }
@@ -54,7 +54,7 @@ export class Run {
   readonly player: Player;
   readonly bullets: BulletSystem<Enemy>;
   readonly foes: EnemySystem;
-  readonly waves = new WaveSystem();
+  readonly waves: WaveSystem;
   /** Emptied by whoever reads it. */
   readonly events: RunEvent[] = [];
   readonly gems = new GemSystem();
@@ -82,9 +82,11 @@ export class Run {
   damageTaken = 0;
   /** The part of it done by the player's own bullets. */
   ownDamage = 0;
+  /** Hits by bounced bullets, and how many of them killed. */
+  bankHits = 0;
   bankKills = 0;
   bestCombo = 0;
-  /** Bank-shot kills in a row, and seconds until the row ends. */
+  /** Bank shots in a row, and seconds until the row ends. */
   combo = 0;
   comboLeft = 0;
   /** Points from bank shots and near misses. */
@@ -92,6 +94,7 @@ export class Run {
   private missWait = 0;
   private missesThisWave = 0;
   readonly mode: Mode;
+  readonly rules: ModeRules;
   readonly practice: boolean;
   private readonly gun = new Gun();
   private readonly bulletEvents: BulletEvent<Enemy>[] = [];
@@ -106,13 +109,17 @@ export class Run {
   /** With `tour`, the run moves to another arena every few waves. Without it, it stays put. */
   constructor(start: readonly Rect[], private readonly random: () => number = Math.random, private readonly tour = false, { mode = 'normal', practice = false }: RunOptions = {}) {
     this.mode = mode;
+    const rules = (this.rules = MODES[mode]);
+    this.waves = new WaveSystem(rules);
     this.practice = practice;
     const obstacles = (this.obstacles = [...start]);
     this.player = new Player(obstacles);
     this.bullets = new BulletSystem<Enemy>(
-      obstacles, this.dodge, ARENA.width, ARENA.height, mode === 'chaos' ? CHAOS.maxBounces : BULLET.maxBounces,
+      obstacles, this.dodge, ARENA.width, ARENA.height, rules,
     );
-    this.foes = new EnemySystem(obstacles, random);
+    this.foes = new EnemySystem(obstacles, random, rules);
+    this.player.luck += rules.luck;
+    this.player.dodgeCharges += rules.dodges;
   }
 
   get over(): boolean {
@@ -221,9 +228,13 @@ export class Run {
     }
   }
 
-  /** Longest time a combo lasts between bank-shot kills. */
+  get score(): number {
+    return scoreOf(this.kills, this.waves.cleared, this.bonusScore) * this.rules.score;
+  }
+
+  /** Longest time a combo lasts between bank shots. */
   get comboTime(): number {
-    return BANK.comboTime + this.items.comboTime;
+    return this.rules.comboTime + this.items.comboTime;
   }
 
   private stepCombo(dt: number): void {
@@ -233,14 +244,13 @@ export class Run {
   }
 
   private rewardBankShot(x: number, y: number): void {
-    this.bankKills++;
+    this.bankHits++;
     this.combo++;
     this.bestCombo = Math.max(this.bestCombo, this.combo);
     this.comboLeft = this.comboTime;
     const score = BANK.score * Math.min(this.combo, BANK.comboCap);
     this.bonusScore += score;
-    if (!this.over) this.player.heal(this.items.healPerBankShot);
-    this.events.push({ type: 'bankShot', x, y, combo: this.combo, score });
+    this.events.push({ type: 'bankShot', x, y, combo: this.combo, score: score * this.rules.score });
   }
 
   /** Also keeps a running combo alive. */
@@ -323,6 +333,7 @@ export class Run {
     this.level++;
     this.player.raiseMaxHealth(LEVEL.maxHealth, LEVEL.heal);
     this.player.defense += LEVEL.defense;
+    this.player.luck += this.rules.luckPerLevel;
     this.choice = rollCards(this.player, this.level, this.random);
     this.events.push({ type: 'levelUp', level: this.level });
   }
@@ -330,7 +341,7 @@ export class Run {
   result(): RunResult {
     const { player, waves } = this;
     return {
-      score: scoreOf(this.kills, waves.cleared, this.bonusScore),
+      score: this.score,
       mode: this.mode,
       level: this.level,
       wave: waves.wave,
@@ -340,6 +351,7 @@ export class Run {
       damageDealt: this.damageDealt,
       damageTaken: this.damageTaken,
       ownDamage: this.ownDamage,
+      bankHits: this.bankHits,
       bankKills: this.bankKills,
       bestCombo: this.bestCombo,
       weapon: this.weapon.name,
@@ -386,7 +398,7 @@ export class Run {
     const { wave } = this.waves;
     this.missesThisWave = 0;
     this.events.push({ type: 'waveStarted', wave });
-    const boss = bossFor(wave);
+    const boss = bossFor(wave, this.rules);
     if (boss) this.spawnBoss(boss);
   }
 
@@ -424,7 +436,9 @@ export class Run {
       damage, speed: weapon.bulletSpeed, radius: weapon.bulletRadius, pierce, knockback, accel, homing, pull, look,
     };
     for (let shots = this.gun.update(dt, weapon, player.dexterity); shots > 0; shots--) {
-      for (const angle of aimPellets(player.aim, weapon, this.random)) {
+      const { shots: copies, fan } = this.rules;
+      const aims = Array.from({ length: copies }, (_, i) => player.aim + (i - (copies - 1) / 2) * fan);
+      for (const angle of aims.flatMap((aim) => aimPellets(aim, weapon, this.random))) {
         for (let i = 0; i < weapon.barrels; i++) {
           const aside = (i - (weapon.barrels - 1) / 2) * PLAYER.barrelGap;
           const x = player.x - Math.sin(angle) * aside;
@@ -458,6 +472,7 @@ export class Run {
 
   private damageEnemy(enemy: Enemy, damage: number, x: number, y: number, angle: number, banked = false): void {
     if (enemy.health <= 0) return;
+    if (banked) this.rewardBankShot(x, y);
     this.damageDealt += Math.min(enemy.health, damage);
     enemy.health -= damage;
     const died = enemy.health <= 0;
@@ -465,7 +480,10 @@ export class Run {
       this.kills++;
       this.tollCount++;
       if (!this.over) this.player.heal(this.items.healPerKill);
-      if (banked) this.rewardBankShot(enemy.x, enemy.y);
+      if (banked) {
+        this.bankKills++;
+        if (!this.over) this.player.heal(this.items.healPerBankShot);
+      }
       if (!this.practice) this.dropLoot(enemy, banked ? 1 + BANK.xp : 1);
     }
     this.events.push({ type: died ? 'enemyDied' : 'enemyHit', enemy, x, y, angle });
@@ -479,7 +497,12 @@ export class Run {
     }
     // The fight is won: nothing already in the air may spoil it.
     this.foes.shots.length = 0;
-    this.dropChest(enemy.x, enemy.y, enemy.boss.tier);
+    const { chests } = this.rules;
+    for (let i = 0; i < chests; i++) {
+      const at = { x: enemy.x + (i - (chests - 1) / 2) * BOSS.chestGap, y: enemy.y };
+      if (chests > 1) pushOut(at, CHEST.radius, this.obstacles, ARENA.width, ARENA.height);
+      this.dropChest(at.x, at.y, enemy.boss.tier);
+    }
     if (enemy.boss.tier === 'mini') {
       this.gems.drop(enemy.x, enemy.y, xp, true);
       return;
@@ -521,7 +544,7 @@ export class Run {
   private hurtPlayer(raw: number, x: number, y: number, angle: number, own = false): void {
     if (this.over || this.invincible) return;
     const { player, items } = this;
-    const amount = player.takeDamage(own ? raw * items.ownDamage : raw);
+    const amount = player.takeDamage(own ? raw * items.ownDamage * this.rules.ownDamage : raw);
     this.damageTaken += amount;
     if (own) this.ownDamage += amount;
     if (this.practice) player.health = Math.max(player.health, player.maxHealth * TUTORIAL.minHealth);

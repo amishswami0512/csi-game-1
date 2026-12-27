@@ -5,7 +5,7 @@ import { BOSS_LORE, HERO } from '../lore/lore';
 import type { Run } from '../run/Run';
 import { el, uiRoot } from './dom';
 import { itemInfo } from '../items/items';
-import { percent, seconds, short } from './format';
+import { percent, seconds, short, whole } from './format';
 import { ITEM_ICON } from './icons';
 
 export class Hud {
@@ -59,7 +59,7 @@ export class Hud {
     const { player: p, weapon } = run;
     const health = Math.ceil(p.health);
     const state = [
-      health, p.maxHealth, run.waves.wave, run.enemiesLeft, run.kills, run.level, run.xp,
+      health, p.maxHealth, run.score, run.waves.wave, run.enemiesLeft, run.kills, run.level, run.xp,
       weapon.name, p.defense, p.luck, p.dexterity, p.moveBonus, p.itemSpeed,
     ].join();
     if (state === this.last) return;
@@ -72,7 +72,10 @@ export class Hud {
     this.healthText.textContent = `${health} / ${p.maxHealth}`;
     this.level.textContent = `Level ${run.level}`;
     this.xpFill.style.transform = `scaleX(${Math.min(1, run.xp / xpToNext(run.level))})`;
-    this.kills.textContent = `Kills ${run.kills}`;
+    this.kills.replaceChildren();
+    el('small', '', this.kills, 'Score');
+    el('b', '', this.kills, whole(run.score));
+    el('small', '', this.kills, `Kills ${run.kills}`);
     this.wave.textContent = run.practice ? 'Practice' : run.waves.wave ? `Wave ${run.waves.wave}` : 'Get ready';
     const notes = [run.mode === 'chaos' ? 'Chaos' : '', run.enemiesLeft && !run.practice ? `${run.enemiesLeft} left` : ''].filter(Boolean);
     if (notes.length > 0) el('small', '', this.wave, notes.join(', '));

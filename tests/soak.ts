@@ -1,16 +1,16 @@
 import { expect } from 'vitest';
 import { BulletSystem, type BulletEvent, type Circle } from '../src/bullets/BulletSystem';
 import { ARENAS } from '../src/arena/layout';
-import { BULLET, PLAYER, type ArenaId } from '../src/config/balance';
+import { PLAYER, type ArenaId, type ModeRules } from '../src/config/balance';
 import { Player } from '../src/player/Player';
 import { surfaceDistance } from './surface';
 
 /** Fires at random for a long time. No bullet or player may ever end up inside a surface or outlive the rules. */
-export function soak(id: ArenaId, bounces: number): void {
+export function soak(id: ArenaId, rules: ModeRules): void {
   const obstacles = ARENAS[id];
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const sys = new BulletSystem(obstacles, undefined, undefined, undefined, bounces);
+  const sys = new BulletSystem(obstacles, undefined, undefined, undefined, rules);
   const player = new Player(obstacles);
   const events: BulletEvent<Circle>[] = [];
   let ix = 0;
@@ -27,7 +27,7 @@ export function soak(id: ArenaId, bounces: number): void {
     sys.fire(player.x, player.y, rnd() * Math.PI * 2, { damage: 1, speed: 500 + rnd() * 700, radius: 3 + rnd() * 8 }, PLAYER.muzzle, player, [], events);
     sys.step(1 / 120, player, [], events);
     for (const b of sys.bullets) {
-      if (b.bounces > bounces || b.age >= BULLET.lifetime) throw new Error('bullet broke the rules');
+      if (b.bounces > rules.maxBounces || b.age >= rules.lifetime) throw new Error('bullet broke the rules');
       if (i % 10 === 0) worstBullet = Math.min(worstBullet, surfaceDistance(b.x, b.y, obstacles) - b.radius);
     }
   }

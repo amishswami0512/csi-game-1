@@ -102,7 +102,7 @@ export class BossBrain {
       case 'summonWindup':
         if (done) {
           for (const { x, y } of b.marks) {
-            if (this.foes.enemies.length < WAVES.maxLive) this.foes.spawn(BOSSES[b.id].summons, b.wave, x, y);
+            if (this.foes.enemies.length < this.foes.rules.maxLive) this.foes.spawn(BOSSES[b.id].summons, b.wave, x, y);
           }
           b.marks = [];
           events.push({ type: 'bossSummon', enemy: e });

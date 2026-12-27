@@ -74,16 +74,51 @@ export const BULLET = {
 /** normal keeps every fixed bullet rule. chaos is a separate, optional mode. */
 export type Mode = 'normal' | 'chaos';
 
-/** The only thing Chaos mode changes. Life and damage per bounce are the same as in BULLET. */
-export const CHAOS = { maxBounces: 3 } as const;
+/** Everything that differs between the modes. */
+export interface ModeRules {
+  /** Bullet rules. Damage halves at the first bounce only, in every mode. */
+  readonly maxBounces: number;
+  readonly lifetime: number;
+  /** Copies of every shot, fanned this many radians apart. Zombie shots fan out the same way. */
+  readonly shots: number;
+  readonly enemyShots: number;
+  readonly fan: number;
+  /** Times as many enemies per wave, and the most alive at once. */
+  readonly enemies: number;
+  readonly maxLive: number;
+  readonly miniEvery: number;
+  readonly majorEvery: number;
+  readonly chests: number;
+  /** Luck at the start and gained with every level. */
+  readonly luck: number;
+  readonly luckPerLevel: number;
+  /** Extra Observation charges. */
+  readonly dodges: number;
+  /** Share of the usual damage from the player's own bullets. */
+  readonly ownDamage: number;
+  /** All points are multiplied by this. */
+  readonly score: number;
+  readonly comboTime: number;
+}
+
+export const MODES: Record<Mode, ModeRules> = {
+  normal: {
+    maxBounces: BULLET.maxBounces, lifetime: BULLET.lifetime, shots: 1, enemyShots: 1, fan: 0,
+    enemies: 1, maxLive: 150, miniEvery: 3, majorEvery: 10, chests: 1,
+    luck: 0, luckPerLevel: 0, dodges: 0, ownDamage: 1, score: 1, comboTime: 4,
+  },
+  chaos: {
+    maxBounces: 6, lifetime: 2.5, shots: 3, enemyShots: 3, fan: 0.2,
+    enemies: 2.5, maxLive: 250, miniEvery: 2, majorEvery: 5, chests: 2,
+    luck: 15, luckPerLevel: 1, dodges: 5, ownDamage: 0.35, score: 2, comboTime: 6,
+  },
+};
 
 /** Rewards for using ricochets. */
 export const BANK = {
-  /** Points for a kill by a bounced bullet, times the combo up to comboCap. */
-  score: 10,
-  comboCap: 5,
-  /** Seconds to get the next bank-shot kill before the combo ends. */
-  comboTime: 4,
+  /** Points for every hit by a bounced bullet, times the combo up to comboCap. */
+  score: 5,
+  comboCap: 10,
   /** Extra XP for a bank-shot kill, as a fraction of the enemy's own. */
   xp: 0.5,
 } as const;
@@ -288,7 +323,7 @@ export const ITEM = {
   closeShave: { max: 3, heal: 2 },
   cueChalk: { max: 3, heal: 2 },
   crookedRuler: { max: 3, damage: 0.35 },
-  rallyBell: { max: 2, perCombo: 0.08, time: 1.5 },
+  rallyBell: { max: 2, perCombo: 0.04, time: 1.5 },
   bellClapper: { max: 2, kills: 40, damage: 120, radius: 520 },
 } as const;
 
@@ -329,7 +364,6 @@ export const WAVES = {
   baseCount: 8,
   countPerWave: 4,
   spawnWindow: 20,
-  maxLive: 150,
   firstDelay: 1.5,
   breakTime: 3,
   /** Fraction of missing health restored for clearing a wave. */
@@ -379,13 +413,12 @@ export interface BossStats {
 export type BossTier = 'mini' | 'major';
 
 export const BOSS = {
-  miniEvery: 3,
-  majorEvery: 10,
   health: 600,
   contactDamage: 20,
   introTime: 1.8,
   gems: 10,
   gemScatter: 40,
+  chestGap: 70,
   tiers: {
     mini: { healthFactor: 1, gap: 2.2, windupFactor: 1, volleys: 1, summonCount: 4, maxSummons: 3, xp: 100 },
     major: { healthFactor: 3, gap: 1.4, windupFactor: 0.75, volleys: 2, summonCount: 6, maxSummons: 5, xp: 300 },
@@ -498,8 +531,10 @@ export const FEEL = {
   bounceMark: { length: 34, duration: 0.22 },
   bankText: { size: 20, rise: 40, duration: 0.8 },
   bankRing: 34,
+  /** Points earned within this time share one label. */
+  bankTextGap: 0.12,
   /** Pitch rise of the bank-shot sound per combo step. */
-  bankPitch: 0.09,
+  bankPitch: 0.06,
   damageText: { size: 22, rise: 34, duration: 0.65 },
   enemyHitSparks: 4,
   enemyDeathSparks: 14,

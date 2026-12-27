@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { BulletSystem, type BulletEvent, type Circle } from '../src/bullets/BulletSystem';
-import { BANK, BULLET, CHAOS, ITEM, NEAR_MISS, PISTOL, TUTORIAL } from '../src/config/balance';
+import { BANK, ITEM, MODES, NEAR_MISS, PISTOL, SCORE, TUTORIAL, type ModeRules } from '../src/config/balance';
 import { markTutorialDone, tutorialDone } from '../src/run/progress';
 import { loadBest, saveIfBest, scoreOf } from '../src/run/results';
 import { Run, type RunEvent } from '../src/run/Run';
 import { Tutorial } from '../src/run/Tutorial';
+import { bossFor, waveSize } from '../src/waves/WaveSystem';
 import { seeded } from './rng';
 import { OBSTACLES } from './surface';
 
@@ -14,8 +15,8 @@ const memory = () => {
   return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
 };
 /** An open room, 1000 x 1000. The bullet flies right, hits the wall at x = 1000 and comes back. */
-function volley(player: Circle, { angle = 0, maxBounces = BULLET.maxBounces as number, y = 500, dodge = (): boolean => false } = {}) {
-  const sys = new BulletSystem([], dodge, 1000, 1000, maxBounces);
+function volley(player: Circle, { angle = 0, y = 500, dodge = (): boolean => false } = {}) {
+  const sys = new BulletSystem([], dodge, 1000, 1000);
   const events: BulletEvent<Circle>[] = [];
   sys.fire(800, y, angle, { damage: 16, speed: 900, radius: 5 }, 0, player, [], events);
   for (let i = 0; i < 130; i++) sys.step(DT, player, [], events);
@@ -63,9 +64,9 @@ describe('near misses', () => {
 
 describe('bank shots', () => {
   /** Kills one basic zombie with a bullet that has or has not bounced. */
-  function kill(run: Run, banked: boolean): RunEvent[] {
+  function kill(run: Run, banked: boolean, health = 1): RunEvent[] {
     const enemy = run.foes.spawn('basic', 1, 600, 600);
-    enemy.health = 1;
+    enemy.health = health;
     const spec = { x: 600, y: 600, dx: 1, dy: 0, radius: 5, damage: 10, knockback: 0, bounces: banked ? 1 : 0 };
     const inner = run as unknown as { bulletEvents: unknown[]; resolveBullets(): void };
     inner.bulletEvents.push({ type: 'hitEnemy', enemy, ...spec });
@@ -86,13 +87,25 @@ describe('bank shots', () => {
     expect(run.result().score).toBe(scoreOf(2, 0, BANK.score));
   });
 
+  it('score on every hit, not only on kills, but only kills give XP and healing', () => {
+    const run = new Run(OBSTACLES, seeded(1));
+    run.gain('cueChalk');
+    run.player.health = 50;
+    kill(run, true, 500);
+    kill(run, true, 500);
+    expect([run.bankHits, run.bankKills, run.combo, run.bonusScore]).toEqual([2, 0, 2, BANK.score * 3]);
+    expect([run.player.health, run.gems.gems.length]).toEqual([50, 0]);
+    expect(run.score).toBe(BANK.score * 3);
+  });
+
   it('build a combo that pays up to a cap and runs out', () => {
     const run = new Run([], seeded(1));
     for (let i = 0; i < BANK.comboCap + 2; i++) kill(run, true);
+    expect(run.bankHits).toBe(run.combo);
     const steps = (BANK.comboCap * (BANK.comboCap + 1)) / 2 + 2 * BANK.comboCap;
     expect([run.combo, run.bonusScore]).toEqual([BANK.comboCap + 2, steps * BANK.score]);
     run.player.aim = 0;
-    for (let t = 0; t < BANK.comboTime + 0.1 && t < 10; t += DT) run.step(DT, 0, 0);
+    for (let t = 0; t < MODES.normal.comboTime + 0.1; t += DT) run.step(DT, 0, 0);
     expect(run.combo).toBe(0);
     expect(run.bestCombo).toBe(BANK.comboCap + 2);
   });
@@ -122,7 +135,7 @@ describe('bank shots', () => {
     // Stronger against enemies, never against the player.
     expect(run.items.ownDamage).toBe(1);
     run.gain('rallyBell');
-    expect(run.comboTime).toBe(BANK.comboTime + ITEM.rallyBell.time);
+    expect(run.comboTime).toBe(MODES.normal.comboTime + ITEM.rallyBell.time);
     run.gain('closeShave');
     expect(run.items.healPerNearMiss).toBe(ITEM.closeShave.heal);
   });
@@ -130,23 +143,48 @@ describe('bank shots', () => {
 
 describe('modes', () => {
   // A bullet bouncing between two walls 60 px apart has time for many contacts.
-  const bounces = (maxBounces: number) => {
-    const sys = new BulletSystem([], undefined, 60, 1000, maxBounces);
+  const bounces = (rules: ModeRules, width = 60, speed = 900) => {
+    const sys = new BulletSystem([], undefined, width, 1000, rules);
     const events: BulletEvent<Circle>[] = [];
     const far = { x: -500, y: 0, radius: 16 };
-    sys.fire(30, 500, 0, { damage: 16, speed: 900, radius: 5 }, 0, far, [], events);
-    for (let i = 0; i < 130; i++) sys.step(DT, far, [], events);
-    return events;
+    sys.fire(30, 500, 0, { damage: 16, speed, radius: 5 }, 0, far, [], events);
+    let steps = 0;
+    for (; steps < 400 && sys.bullets.length > 0; steps++) sys.step(DT, far, [], events);
+    return { types: events.map((e) => e.type), damage: events.map((e) => e.damage), life: steps * DT };
   };
+  const { normal, chaos } = MODES;
 
-  it('normal bounces once, Chaos three times, and both then break', () => {
-    expect(bounces(BULLET.maxBounces).map((e) => e.type)).toEqual(['bounce', 'break']);
-    expect(bounces(CHAOS.maxBounces).map((e) => e.type)).toEqual(['bounce', 'bounce', 'bounce', 'break']);
+  it('normal bounces once; Chaos bounces more; both then break', () => {
+    expect(bounces(normal).types).toEqual(['bounce', 'break']);
+    expect(bounces(chaos).types).toEqual([...Array<string>(chaos.maxBounces).fill('bounce'), 'break']);
   });
 
-  it('Chaos keeps the usual life and damage per bounce', () => {
-    expect(bounces(CHAOS.maxBounces).map((e) => e.damage)).toEqual([8, 4, 2, 2]);
-    expect(Object.keys(CHAOS)).toEqual(['maxBounces']);
+  it('damage halves at the first bounce only', () => {
+    expect(new Set(bounces(chaos).damage)).toEqual(new Set([8]));
+  });
+
+  it('bullets live 1 s in normal mode, and longer in Chaos', () => {
+    expect(bounces(normal, 1000, 100).life).toBeCloseTo(1, 1);
+    expect(bounces(chaos, 1000, 100).life).toBeCloseTo(chaos.lifetime, 1);
+  });
+
+  it('normal mode keeps its fixed rules', () => {
+    expect(normal).toMatchObject({ maxBounces: 1, lifetime: 1, shots: 1, enemies: 1, luck: 0, ownDamage: 1, score: 1 });
+  });
+
+  it('Chaos has more of everything', () => {
+    const plain = new Run([], seeded(1));
+    const wild = new Run([], seeded(1), false, { mode: 'chaos' });
+    for (const run of [plain, wild]) run.step(DT, 0, 0);
+    expect([plain.bullets.bullets.length, wild.bullets.bullets.length]).toEqual([1, chaos.shots]);
+    expect(wild.player.luck).toBe(chaos.luck);
+    expect(waveSize(4, chaos)).toBe(Math.round(waveSize(4) * chaos.enemies));
+    expect([2, 4, 5, 6, 10].map((w) => bossFor(w, chaos) !== null)).toEqual([true, true, true, true, true]);
+    const boss = wild.foes.spawnBoss('warden', 1, 1200, 400);
+    boss.health = 1;
+    wild.killAll();
+    expect(wild.chests).toHaveLength(chaos.chests);
+    expect(wild.score).toBe(wild.kills * SCORE.perKill * chaos.score);
   });
 
   it('a run is normal unless Chaos was chosen', () => {

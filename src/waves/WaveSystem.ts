@@ -1,18 +1,19 @@
-import { ARENA, BOSS, BOSS_ORDER, ENEMIES, WAVES, type BossId, type EnemyKind } from '../config/balance';
+import { ARENA, BOSS_ORDER, ENEMIES, MODES, WAVES, type BossId, type EnemyKind, type ModeRules } from '../config/balance';
 import { rectSurface, type Rect, type Vec } from '../core/geometry';
 
 const KINDS = Object.keys(ENEMIES) as EnemyKind[];
 
-export const waveSize = (wave: number): number => WAVES.baseCount + WAVES.countPerWave * wave;
+export const waveSize = (wave: number, rules: ModeRules = MODES.normal): number =>
+  Math.round((WAVES.baseCount + WAVES.countPerWave * wave) * rules.enemies);
 
 /** Which boss a wave brings. A major one takes the place of a mini-boss due on the same wave. */
-export function bossFor(wave: number): BossId | null {
+export function bossFor(wave: number, { miniEvery, majorEvery }: ModeRules = MODES.normal): BossId | null {
   const { mini, major } = BOSS_ORDER;
-  const isMajor = (w: number): boolean => w % BOSS.majorEvery === 0;
-  if (isMajor(wave)) return major[(wave / BOSS.majorEvery - 1) % major.length]!;
-  if (wave % BOSS.miniEvery !== 0) return null;
+  const isMajor = (w: number): boolean => w % majorEvery === 0;
+  if (isMajor(wave)) return major[(wave / majorEvery - 1) % major.length]!;
+  if (wave % miniEvery !== 0) return null;
   let turn = 0;
-  for (let w = BOSS.miniEvery; w < wave; w += BOSS.miniEvery) if (!isMajor(w)) turn++;
+  for (let w = miniEvery; w < wave; w += miniEvery) if (!isMajor(w)) turn++;
   return mini[turn % mini.length]!;
 }
 
@@ -60,6 +61,8 @@ export class WaveSystem {
   private active = false;
   private timer: number = WAVES.firstDelay;
 
+  constructor(private readonly rules: ModeRules = MODES.normal) {}
+
   /** Debug only: makes this the next wave to start, almost at once. */
   jumpTo(wave: number): void {
     this.wave = wave - 1;
@@ -79,15 +82,15 @@ export class WaveSystem {
     if (!this.active) {
       if (this.timer > 0) return tick;
       this.wave++;
-      this.waiting = waveSize(this.wave);
+      this.waiting = waveSize(this.wave, this.rules);
       this.active = true;
       this.timer = 0;
       tick.started = true;
       // The first enemy waits a moment, in case this wave is somewhere else.
       return tick;
     }
-    while (this.waiting > 0 && this.timer <= 0 && live + tick.spawns < WAVES.maxLive) {
-      this.timer += WAVES.spawnWindow / waveSize(this.wave);
+    while (this.waiting > 0 && this.timer <= 0 && live + tick.spawns < this.rules.maxLive) {
+      this.timer += WAVES.spawnWindow / waveSize(this.wave, this.rules);
       this.waiting--;
       tick.spawns++;
     }

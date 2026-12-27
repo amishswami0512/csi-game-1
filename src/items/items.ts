@@ -23,7 +23,7 @@ export const ITEMS: readonly ItemInfo[] = [
   { id: 'luckyRivet', name: 'Lucky Rivet', rarity: 'Uncommon', about: `+${ITEM.luckyRivet.luck} Luck.`, lore: 'Fell off the bell tower and missed everybody.' },
   { id: 'redThimble', name: 'Red Thimble', rarity: 'Uncommon', about: 'Heals 1 health for every 2 kills.', lore: 'A stitch in time, and then several more.' },
   { id: 'springHeel', name: 'Spring Heel', rarity: 'Uncommon', about: `Move ${pct(ITEM.springHeel.speed)} faster.`, lore: 'Only the left one. You learn to live with it.' },
-  { id: 'cueChalk', name: 'Cue Chalk', rarity: 'Uncommon', about: `Bank-shot kills heal ${ITEM.cueChalk.heal} health.`, lore: 'Blue nose, steady aim.' },
+  { id: 'cueChalk', name: 'Cue Chalk', rarity: 'Uncommon', about: `Killing with a bank shot heals ${ITEM.cueChalk.heal} health.`, lore: 'Blue nose, steady aim.' },
   { id: 'dampFog', name: 'Bottled Fog', rarity: 'Rare', about: `Zombies near you walk ${pct(ITEM.dampFog.slow)} slower.`, lore: 'Cold, grey and clingy, like the best company in Low Vesper.' },
   { id: 'tuningPin', name: 'Tuning Pin', rarity: 'Rare', about: `Observation cools down ${pct(1 - ITEM.tuningPin.cooldown)} faster.`, lore: 'A quarter turn and the whole world comes into pitch.' },
   { id: 'thornCuff', name: 'Thorn Cuff', rarity: 'Rare', about: `Zombies that touch you take ${ITEM.thornCuff.damage} damage and are thrown back.`, lore: 'Not for handshakes.' },

@@ -1,4 +1,4 @@
-import { ARENA, BULLET, BULLET_AI, NEAR_MISS, type BulletLook } from '../config/balance';
+import { ARENA, BULLET, BULLET_AI, MODES, NEAR_MISS, type BulletLook, type ModeRules } from '../config/balance';
 import { sweepCircleBounds, sweepCircleRect, sweepPointCircle, type Rect, type SweepHit } from '../core/geometry';
 
 export interface Bullet {
@@ -113,7 +113,7 @@ export class BulletSystem<T extends Circle = Circle> {
     private readonly dodge: Dodge = neverDodge,
     private readonly width: number = ARENA.width,
     private readonly height: number = ARENA.height,
-    private readonly maxBounces: number = BULLET.maxBounces,
+    private readonly rules: Pick<ModeRules, 'maxBounces' | 'lifetime'> = MODES.normal,
   ) {}
 
   /**
@@ -137,12 +137,12 @@ export class BulletSystem<T extends Circle = Circle> {
   step(dt: number, player: Circle, enemies: readonly T[], events: BulletEvent<T>[]): void {
     let kept = 0;
     for (const b of this.bullets) {
-      const time = Math.min(dt, BULLET.lifetime - b.age);
+      const time = Math.min(dt, this.rules.lifetime - b.age);
       if (b.homing > 0) steer(b, enemies, b.homing * time);
       b.speed = Math.min(Math.max(b.speed, BULLET_AI.maxSpeed), b.speed + b.accel * time);
       if (!this.travel(b, b.speed * time, player, enemies, events)) continue;
       b.age += dt;
-      if (b.age >= BULLET.lifetime) {
+      if (b.age >= this.rules.lifetime) {
         events.push({ type: 'expire', ...moment(b) });
         continue;
       }
@@ -200,7 +200,7 @@ export class BulletSystem<T extends Circle = Circle> {
         continue;
       }
       if (!wall) return true;
-      if (b.bounces >= this.maxBounces) {
+      if (b.bounces >= this.rules.maxBounces) {
         events.push({ type: 'break', ...moment(b), nx: wall.nx, ny: wall.ny });
         return false;
       }
@@ -235,8 +235,8 @@ export class BulletSystem<T extends Circle = Circle> {
     }
     b.x += hit.nx * BULLET.surfaceGap;
     b.y += hit.ny * BULLET.surfaceGap;
+    if (b.bounces === 0) b.damage *= BULLET.bounceDamageFactor;
     b.bounces++;
-    b.damage *= BULLET.bounceDamageFactor;
     b.travelled = 0;
     b.closing = false;
     b.pierceLeft = b.homing = b.pull = 0;

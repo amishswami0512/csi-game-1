@@ -17,6 +17,8 @@ export class Effects {
   private readonly waves: Pop[] = [];
   private readonly beams: { from: Vec; to: Vec; width: number; color: number; life: number }[] = [];
 
+  private readonly owed = { points: 0, x: 0, y: 0, wait: 0 };
+
   constructor(private readonly scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(DEPTH.effects);
   }
@@ -60,6 +62,13 @@ export class Effects {
     this.floatText(x, y, message, FEEL.bankText, '#ffd97a', '#0f232c');
   }
 
+  /** Points from bank shots. A flurry of them adds up into one label instead of a pile. */
+  bankPoints(x: number, y: number, points: number): void {
+    this.owed.points += points;
+    this.owed.x = x;
+    this.owed.y = y;
+  }
+
   private floatText(
     x: number, y: number, message: string, { size, rise, duration }: { size: number; rise: number; duration: number }, color: string, stroke: string,
   ): void {
@@ -76,6 +85,12 @@ export class Effects {
 
   update(dt: number): void {
     const g = this.g.clear();
+    this.owed.wait -= dt;
+    if (this.owed.points > 0 && this.owed.wait <= 0) {
+      this.bankText(this.owed.x, this.owed.y, `+${this.owed.points}`);
+      this.owed.points = 0;
+      this.owed.wait = FEEL.bankTextGap;
+    }
     prune(this.marks, dt);
     prune(this.sparks, dt);
     prune(this.pops, dt);

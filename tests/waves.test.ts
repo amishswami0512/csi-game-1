@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENEMIES, WAVES } from '../src/config/balance';
+import { ENEMIES, WAVES, MODES } from '../src/config/balance';
 import { EnemySystem, scaleForWave, type EnemyEvent } from '../src/enemies/EnemySystem';
 import { Player } from '../src/player/Player';
 import { loadBest, saveIfBest, scoreOf, type RunResult } from '../src/run/results';
@@ -46,8 +46,8 @@ describe('waves', () => {
     waves.wave = 49;
     let live = 0;
     for (let t = 0; t < 60; t += DT) live += waves.update(DT, live).spawns;
-    expect(live).toBe(WAVES.maxLive);
-    expect(waves.waiting).toBe(waveSize(50) - WAVES.maxLive);
+    expect(live).toBe(MODES.normal.maxLive);
+    expect(waves.waiting).toBe(waveSize(50) - MODES.normal.maxLive);
     expect(waves.update(DT, live - 3).spawns).toBe(1);
   });
 

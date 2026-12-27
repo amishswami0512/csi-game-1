@@ -176,7 +176,7 @@ export class GameScene extends Phaser.Scene {
     this.arenaView.update(now, dt, run.player);
     this.playerView.update(dt, run.player, run.observation, now);
     this.enemyView.draw(run.foes.enemies, run.foes.shots, now);
-    this.bulletView.draw(run.bullets.bullets, now);
+    this.bulletView.draw(run.bullets.bullets, now, run.rules.lifetime);
     this.gemView.draw(run.gems.gems, now);
     this.chestView.draw(run.chests, now);
     this.effects.update(dt);
@@ -321,7 +321,7 @@ export class GameScene extends Phaser.Scene {
         sfx.play(event.big ? 'crystal' : 'gem');
         break;
       case 'bankShot':
-        effects.bankText(event.x, event.y - 24, `Bank shot +${event.score}`);
+        effects.bankPoints(event.x, event.y - 24, event.score);
         effects.pop(event.x, event.y, FEEL.bankRing, COLOR.bank);
         effects.burst(event.x, event.y, 0, Math.PI, FEEL.enemyHitSparks, COLOR.bank);
         sfx.play('bankShot', 0, 0, 1 + FEEL.bankPitch * Math.min(event.combo - 1, BANK.comboCap));

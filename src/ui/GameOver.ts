@@ -21,7 +21,7 @@ export class GameOver extends Screen {
       ['Wave', whole(result.wave)], ['Survived', time(result.survivalTime)],
       ['Kills', whole(result.kills)], ['Level', whole(result.level)],
       ['Damage dealt', whole(result.damageDealt)], ['Damage taken', whole(result.damageTaken)],
-      ['Bank-shot kills', whole(result.bankKills)], ['Damage to yourself', whole(result.ownDamage)],
+      ['Bank shots', whole(result.bankHits)], ['Damage to yourself', whole(result.ownDamage)],
       ['Weapon', result.weapon], ['Max health', whole(a.maxHealth)],
       ['Defense', whole(a.defense)], ['Luck', whole(a.luck)],
       ['Fire rate', percent(a.dexterity)], ['Move speed', whole(a.moveSpeed)],

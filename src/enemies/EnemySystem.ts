@@ -1,6 +1,6 @@
 import { BossBrain, type BossEvent, type BossState } from '../boss/BossBrain';
 import type { Dodge } from '../bullets/BulletSystem';
-import { ARENA, BOSS, BOSSES, ENEMIES, ENEMY_AI, KNOCKBACK_TIME, MAX_BOSS_RADIUS, RANGED, WAVE_SCALING, type BossId, type EnemyKind } from '../config/balance';
+import { ARENA, BOSS, BOSSES, ENEMIES, ENEMY_AI, KNOCKBACK_TIME, MAX_BOSS_RADIUS, RANGED, WAVE_SCALING, type BossId, type EnemyKind, MODES, type ModeRules } from '../config/balance';
 import {
   isPathClear, pushOut, sweepCircleBounds, sweepCircleRect, sweepPointCircle, type Rect,
 } from '../core/geometry';
@@ -82,7 +82,7 @@ export class EnemySystem {
   private bossFlow!: FlowField;
   private readonly brain: BossBrain;
 
-  constructor(private readonly obstacles: readonly Rect[], private readonly random: () => number = Math.random) {
+  constructor(private readonly obstacles: readonly Rect[], private readonly random: () => number = Math.random, readonly rules: ModeRules = MODES.normal) {
     this.remap();
     this.brain = new BossBrain(this, obstacles, random);
   }
@@ -247,7 +247,11 @@ export class EnemySystem {
       if (e.windup > 0) return;
       e.windup = 0;
       e.shotWait = RANGED.cooldown;
-      events.push({ type: 'shotFired', shot: this.fireShot(e.x, e.y, angle, e.damage, RANGED.shotSpeed) });
+      const { enemyShots, fan } = this.rules;
+      for (let i = 0; i < enemyShots; i++) {
+        const turn = (i - (enemyShots - 1) / 2) * fan;
+        events.push({ type: 'shotFired', shot: this.fireShot(e.x, e.y, angle + turn, e.damage, RANGED.shotSpeed) });
+      }
     } else if (e.inPosition) {
       e.facing = angle;
       if (e.shotWait <= 0) e.windup = RANGED.windup;

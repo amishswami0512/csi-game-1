@@ -1,3 +1,4 @@
+import { MODES } from '../config/balance';
 import type { RunResult } from '../run/results';
 import type { Settings } from '../run/settings';
 import { el } from './dom';
@@ -22,7 +23,7 @@ export class MainMenu extends Screen {
     el('h1', '', this.panel, 'Ricochet Survivors');
     el('div', 'logo', this.panel).innerHTML = LOGO;
     this.button('Play', on.play);
-    this.button('Chaos mode: bullets bounce 3 times', on.chaos, true);
+    this.button('Chaos mode', on.chaos, true);
     this.button('Tutorial', on.tutorial, true);
     this.button('How to Play', on.howTo, true);
     this.button('Codex', on.codex, true);
@@ -48,13 +49,13 @@ export class HowToPlay extends Screen {
     };
     rule('safe', 'Fresh bullets are safe', 'They only hurt enemies.');
     rule('danger', 'Bounced bullets hurt you too', 'After one bounce they do half damage, to anyone. They vanish on the next wall or 1 second after firing.');
-    rule('bank', 'Bank shots pay', 'A kill by a bounced bullet gives bonus score and half as much XP again. Chain them for a combo. A bullet that just misses you scores too.');
+    rule('bank', 'Bank shots pay', 'Every hit with a bounced bullet scores, and each one in a row scores more. Kills that way give half as much XP again. A bullet that just misses you scores too.');
     rule('key', 'WASD', 'Move. Your gun always fires towards the mouse, so mind the walls.');
     rule('key', 'R', 'Observation: automatically dodge bullets until its charges run out. It does not stop zombies touching you.');
     rule('key', 'Esc', 'Pause.');
     rule('gem', 'Collect crystals to level up', 'Pick one card each level. A weapon card replaces your gun.');
     rule('key', 'Chest', 'Every boss drops one. Walk into it for an item that lasts the whole run.');
-    el('p', 'muted', this.panel, 'Chaos mode is optional: bullets bounce up to 3 times there, and it keeps its own best run.');
+    el('p', 'muted', this.panel, `Chaos mode: ${MODES.chaos.shots} times the bullets, ${MODES.chaos.maxBounces} bounces each, hordes of zombies, constant bosses, lots of Luck and double points. It keeps its own best run.`);
     this.button('Back', back);
   }
 }

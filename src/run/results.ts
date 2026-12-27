@@ -13,6 +13,7 @@ export interface RunResult {
   damageTaken: number;
   /** Health lost to the player's own bullets. */
   ownDamage: number;
+  bankHits: number;
   bankKills: number;
   bestCombo: number;
   mode: Mode;
@@ -35,7 +36,7 @@ export interface RunResult {
 const KEY: Record<Mode, string> = { normal: 'ricochet-survivors.best', chaos: 'ricochet-survivors.best.chaos' };
 
 /** For runs saved before these were counted. */
-const MISSING = { ownDamage: 0, bankKills: 0, bestCombo: 0 } as const;
+const MISSING = { ownDamage: 0, bankHits: 0, bankKills: 0, bestCombo: 0 } as const;
 
 export const scoreOf = (kills: number, wavesCleared: number, bonus = 0): number =>
   SCORE.perKill * kills + SCORE.perWave * wavesCleared + bonus;

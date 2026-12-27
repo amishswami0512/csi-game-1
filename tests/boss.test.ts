@@ -85,7 +85,7 @@ describe('boss schedule', () => {
     expect(plain[29]).toBe('major');
     const { mini, major } = BOSS_ORDER;
     expect(plan.filter((id, i) => id && (i + 1) % 10)).toEqual([...mini, ...mini, ...mini]);
-    expect([10, 20, 30, 40].map(bossFor)).toEqual([...major, major[0]]);
+    expect([10, 20, 30, 40].map((w) => bossFor(w))).toEqual([...major, major[0]]);
   });
 
   it('spawns one boss with the wave, and the wave lasts until it dies', () => {

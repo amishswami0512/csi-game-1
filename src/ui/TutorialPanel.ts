@@ -4,8 +4,8 @@ import { el, uiRoot } from './dom';
 const TEXT: Record<Lesson, readonly [title: string, text: string]> = {
   wall: ['Shoot the great bell', 'Aim with the mouse. You never stop firing. Watch the mint bullets bounce back coral.'],
   dodge: ['Let a coral bullet just miss you', 'Coral bullets hurt you. Move with WASD and slip past one as it comes back.'],
-  bank: ['Get a bank-shot kill', 'Mint bullets pass through these ghosts. Fire past one at a wall, and hit it on the way back.'],
-  done: ['That is the whole trick', 'Bank shots pay extra. Off you go.'],
+  bank: ['Hit a ghost with a bank shot', 'Mint bullets pass through these ghosts. Fire past one at a wall, and hit it on the way back.'],
+  done: ['That is the whole trick', 'Every bank shot scores. Off you go.'],
 };
 
 /** What to do right now, along the bottom of the screen while practising. */

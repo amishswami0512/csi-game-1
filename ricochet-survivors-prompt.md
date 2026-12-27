@@ -33,16 +33,33 @@ Self-damage = weapon damage × 50% × (1 − Defense / (Defense + 50)). Own-bull
 
 ## Bank shots and near misses **[default numbers]**
 Ricochets are a risk worth taking:
-- A kill by a bounced bullet is a bank-shot kill: +10 score times the combo (up to ×5) and 50% more XP. The combo shows on the HUD and ends after 4 s without another bank-shot kill.
+- A bank shot is any hit on an enemy by a bounced bullet, not only a kill: +5 score times the combo (up to ×10). The combo shows on the HUD and ends after 4 s without another bank shot. If the hit kills, the enemy also gives 50% more XP.
 - A near miss is the player's own bounced bullet approaching and passing within 14 px. It gives +5 score and keeps a combo alive. It counts at the moment the bullet passes, once per bullet, never for one that hit or was dodged by Observation. At most one every 0.5 s and 10 per wave, so it cannot be farmed.
 - Both have their own sound and gold text. Gold means a ricochet reward.
 - Ricochet items: Close Shave, Cue Chalk, Crooked Ruler and Rally Bell. None makes the player's own bullets hurt them more.
 
 ## Tutorial
-First-time players get a short practice run before their first game: bounce bullets off the great bell, let a coral bullet just miss, get a bank-shot kill on a ghost that fresh bullets pass through. It can be skipped, completion is remembered, and the menu can replay it. Nothing in it can kill the player.
+First-time players get a short practice run before their first game: bounce bullets off the great bell, let a coral bullet just miss, hit a ghost that fresh bullets pass through. It can be skipped, completion is remembered, and the menu can replay it. Nothing in it can kill the player.
 
-## Chaos mode
-Optional, chosen from the menu, with its own best score. Bullets bounce up to 3 times. Everything else is the same: 1 s lifetime, and damage halves at each bounce. The bullet rules above always apply to the normal mode, which is the default.
+## Chaos mode **[default numbers, in `MODES`]**
+Optional, chosen from the menu, with its own best score. More of everything, and much easier to score in:
+
+| | Normal | Chaos |
+|---|---|---|
+| Bounces | 1 | 6 |
+| Bullet lifetime | 1 s | 2.5 s |
+| Shots fired, by the player and by ranged zombies | 1 | 3, fanned out |
+| Zombies per wave | 8 + 4w | 2.5 times as many |
+| Live enemy cap | 150 | 250 |
+| Mini-boss / major boss every | 3 / 10 waves | 2 / 5 waves |
+| Chests per boss | 1 | 2 |
+| Luck | 0 | 15, and +1 per level |
+| Observation charges | 5 | 10 |
+| Damage from own bullets | 100% | 35% |
+| Combo time | 4 s | 6 s |
+| Points | ×1 | ×2 |
+
+Damage halves at the first bounce only, in both modes. The bullet rules above always apply to normal mode, which is the default.
 
 ## Player
 100 health and 0 Defense at start. Speed 220 px/s. **[default speed]**
@@ -170,9 +187,9 @@ Every arena is 2400 × 1600 with a following camera. Boundary walls plus many ob
 - Clean, colourful, modern vector style drawn in code or from CC0 assets. Not pixel art, not realistic. Readability beats effects.
 - Smooth movement, hit flashes, particles, light screen shake, clear enemy silhouettes.
 - Audio matters a lot: layered, punchy, original or CC0 sounds (Valorant is the quality bar, not a source). Cover each weapon, ricochet, hits, deaths, damage, XP, level-up, cards, Observation, boss, menus and music. Vary pitch to avoid repetition and limit simultaneous sounds. List every asset's source and licence in CREDITS.md.
-- HUD: health, XP, level, wave, kills, weapon and rarity, attributes, Observation charges and cooldown, pause button.
+- HUD: health, XP, level, wave, score, kills, weapon and rarity, attributes, Observation charges and cooldown, pause button.
 - Screens: main menu (Play, Chaos mode, Tutorial, How to Play, Codex, Settings, best runs, and a note that a keyboard and mouse are needed), pause, game over.
-- Game over shows score, wave, survival time, kills, damage dealt and taken, final weapon and attributes, with instant restart. Also bank-shot kills and damage dealt to yourself. Score = 10 × kills + 250 × waves cleared + bank-shot and near-miss points. **[default]** Save the best run in localStorage.
+- Game over shows score, wave, survival time, kills, damage dealt and taken, final weapon and attributes, with instant restart. Also bank shots and damage dealt to yourself. Score = 10 × kills + 250 × waves cleared + bank-shot and near-miss points. **[default]** Save the best run in localStorage.
 
 ## Debug mode
 With `?debug=1`, allow setting level, weapon and wave, spawning the boss and toggling invincibility. It must be off otherwise. High rarities are hard to reach, so I need this to test and demo them.

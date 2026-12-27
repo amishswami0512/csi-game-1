@@ -32,7 +32,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .hud-attributes b { color: var(--cream); }
 .hud-wave { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); text-align: center; font-size: 22px; }
 .hud-wave small { display: block; font-size: 14px; color: var(--muted); }
-.hud-kills { position: absolute; top: 24px; right: 78px; font-size: 18px; font-variant-numeric: tabular-nums; }
+.hud-kills { position: absolute; top: 16px; right: 78px; display: flex; gap: 8px; align-items: baseline; font-variant-numeric: tabular-nums; }
+.hud-kills b { font-size: 26px; color: #ffd97a; }
+.hud-kills small { font-size: 14px; color: var(--muted); }
+.hud-kills small:last-child { margin-left: 8px; }
 
 .ability { position: absolute; right: 16px; bottom: 14px; display: grid; grid-template-columns: auto auto; gap: 2px 12px; align-items: center; font-size: 16px; }
 .ability-key { grid-row: 1 / 4; width: 48px; line-height: 48px; border: 3px solid var(--mint); border-radius: 10px; background: linear-gradient(to top, #1f8f7a var(--fill, 100%), var(--ink) var(--fill, 100%)); text-align: center; font-size: 24px; font-weight: 900; }

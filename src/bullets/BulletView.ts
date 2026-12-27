@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BULLET, FEEL } from '../config/balance';
+import { FEEL } from '../config/balance';
 import { COLOR } from '../config/theme';
 import { DEPTH } from '../scenes/depth';
 import { isArmed, type Bullet } from './BulletSystem';
@@ -12,10 +12,10 @@ export class BulletView {
     this.g = scene.add.graphics().setDepth(DEPTH.bullets);
   }
 
-  draw(bullets: readonly Bullet[], time: number): void {
+  draw(bullets: readonly Bullet[], time: number, lifetime: number): void {
     this.g.clear();
     for (const b of bullets) {
-      const alpha = Phaser.Math.Clamp((BULLET.lifetime - b.age) / FEEL.expiryFade, 0, 1);
+      const alpha = Phaser.Math.Clamp((lifetime - b.age) / FEEL.expiryFade, 0, 1);
       if (isArmed(b)) this.drawBounced(b, alpha, time);
       else this.drawFresh(b, alpha);
     }
