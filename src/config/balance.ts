@@ -138,10 +138,10 @@ export const WEAPONS: readonly WeaponStats[] = [
   weapon('Sniper', 'Rare', 90, 0.9, 1100, 'Pierces enemies until it bounces', { pierce: Infinity, sound: 'sniper' }),
   weapon('Crossbow', 'Rare', 72, 1.3, 900, 'Heavy bolts throw enemies back and pierce one', { pierce: 1, knockback: 520, look: 'bolt', sound: 'crossbow' }),
   weapon('Janus', 'Rare', 24, 3.2, 680, 'Fires forwards and backwards at once', { rear: true, sound: 'janus' }),
-  weapon('Plasma Rifle', 'Epic', 60, 4, 650, 'Large bullets that pierce one enemy', { bulletRadius: 11, pierce: 1, sound: 'plasma' }),
-  weapon('Comet Sling', 'Epic', 105, 2.1, 260, 'Starts slow, then races away and hits like a cart', { bulletRadius: 9, accel: 1500, knockback: 300, look: 'comet', sound: 'comet' }),
-  weapon('Minigun', 'Legendary', 20, 16, 750, 'Spins up, wide spread', { bulletRadius: 4, spread: 0.32, spinUp: 1.5, sound: 'minigun' }),
-  weapon('Void Cannon', 'Legendary', 150, 1.9, 460, 'Drags enemies in and pierces them all', { bulletRadius: 15, pierce: Infinity, pull: 260, look: 'void', sound: 'voidCannon' }),
+  weapon('Plasma Rifle', 'Epic', 120, 4, 650, 'Large bullets that pierce one enemy', { bulletRadius: 11, pierce: 1, sound: 'plasma' }),
+  weapon('Comet Sling', 'Epic', 210, 2.1, 260, 'Starts slow, then races away and hits like a cart', { bulletRadius: 9, accel: 1500, knockback: 300, look: 'comet', sound: 'comet' }),
+  weapon('Minigun', 'Legendary', 40, 16, 750, 'Spins up, wide spread', { bulletRadius: 4, spread: 0.32, spinUp: 1.5, sound: 'minigun' }),
+  weapon('Void Cannon', 'Legendary', 300, 1.9, 460, 'Drags enemies in and pierces them all', { bulletRadius: 15, pierce: Infinity, pull: 260, look: 'void', sound: 'voidCannon' }),
 ];
 
 export const GUN = {
