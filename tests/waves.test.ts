@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { OBSTACLES } from '../src/arena/layout';
 import { ENEMIES, WAVES } from '../src/config/balance';
 import { EnemySystem, scaleForWave, type EnemyEvent } from '../src/enemies/EnemySystem';
 import { Player } from '../src/player/Player';
@@ -7,7 +6,7 @@ import { loadBest, saveIfBest, scoreOf, type RunResult } from '../src/run/result
 import { Run } from '../src/run/Run';
 import { pickKind, pickSpawn, WaveSystem, waveSize } from '../src/waves/WaveSystem';
 import { seeded } from './rng';
-import { surfaceDistance } from './surface';
+import { OBSTACLES, surfaceDistance } from './surface';
 
 const DT = 1 / 60;
 

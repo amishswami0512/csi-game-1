@@ -3,6 +3,8 @@ export interface Rect {
   readonly y: number;
   readonly w: number;
   readonly h: number;
+  /** Corner radius. Half the size makes a circle, or a capsule if it is longer than it is wide. */
+  readonly round?: number;
 }
 
 export interface Vec {
@@ -46,22 +48,26 @@ export function sweepPointCircle(
 
 /** Outward unit normal and separation from a rect's surface. Separation is negative inside. */
 export function rectSurface(px: number, py: number, rect: Rect): { nx: number; ny: number; dist: number } {
-  const right = rect.x + rect.w;
-  const bottom = rect.y + rect.h;
-  const ox = px - clamp(px, rect.x, right);
-  const oy = py - clamp(py, rect.y, bottom);
-  const dist = Math.hypot(ox, oy);
-  if (dist > EPS) return { nx: ox / dist, ny: oy / dist, dist };
+  // A rounded rect is a smaller sharp one with a skin of thickness `round` around it.
+  const round = rect.round ?? 0;
+  const left = rect.x + round;
+  const top = rect.y + round;
+  const right = rect.x + rect.w - round;
+  const bottom = rect.y + rect.h - round;
+  const ox = px - clamp(px, left, right);
+  const oy = py - clamp(py, top, bottom);
+  const gap = Math.hypot(ox, oy);
+  if (gap > EPS) return { nx: ox / gap, ny: oy / gap, dist: gap - round };
 
-  const l = px - rect.x;
+  const l = px - left;
   const r = right - px;
-  const t = py - rect.y;
+  const t = py - top;
   const b = bottom - py;
   const m = Math.min(l, r, t, b);
-  if (m === l) return { nx: -1, ny: 0, dist: -l };
-  if (m === r) return { nx: 1, ny: 0, dist: -r };
-  if (m === t) return { nx: 0, ny: -1, dist: -t };
-  return { nx: 0, ny: 1, dist: -b };
+  if (m === l) return { nx: -1, ny: 0, dist: -l - round };
+  if (m === r) return { nx: 1, ny: 0, dist: -r - round };
+  if (m === t) return { nx: 0, ny: -1, dist: -t - round };
+  return { nx: 0, ny: 1, dist: -b - round };
 }
 
 /**
@@ -114,11 +120,14 @@ export function sweepCircleRect(
   const start = Math.max(0, enter);
   const qx = px + dx * start;
   const qy = py + dy * start;
-  const cornerX = qx < rect.x ? rect.x : qx > rect.x + rect.w ? rect.x + rect.w : null;
-  const cornerY = qy < rect.y ? rect.y : qy > rect.y + rect.h ? rect.y + rect.h : null;
+  const round = rect.round ?? 0;
+  const [x0, x1] = [rect.x + round, rect.x + rect.w - round];
+  const [y0, y1] = [rect.y + round, rect.y + rect.h - round];
+  const cornerX = qx < x0 ? x0 : qx > x1 ? x1 : null;
+  const cornerY = qy < y0 ? y0 : qy > y1 ? y1 : null;
   if (cornerX === null || cornerY === null) return { t: start, nx, ny, corner: false };
 
-  const t = sweepPointCircle(px, py, dx, dy, maxDist, cornerX, cornerY, r);
+  const t = sweepPointCircle(px, py, dx, dy, maxDist, cornerX, cornerY, r + round);
   if (t === null) return null;
   const hx = px + dx * t - cornerX;
   const hy = py + dy * t - cornerY;

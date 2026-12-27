@@ -13,7 +13,7 @@ Full spec: `ricochet-survivors-prompt.md`. It is kept up to date with later deci
 ## Structure
 - `src/config/balance.ts`: every tunable number. `theme.ts`: colours.
 - `src/core/geometry.ts`: swept circle collision and push-out.
-- `src/arena/`: `layout.ts` (obstacle rects), `ArenaView.ts` (drawing).
+- `src/arena/`: `layout.ts` (obstacles of all three arenas), `propArt.ts` (drawings), `scenery.ts` (floors, animals), `ArenaView.ts`.
 - `src/bullets/`: `BulletSystem.ts` (all bullet rules), `BulletView.ts`.
 - `src/cards/`: `rarity.ts` (three odds tables, Luck, locks), `cards.ts` (rolling and applying). `src/xp/`: gems.
 - `src/weapons/Gun.ts`: fire timing, bursts, spin-up, spread. `src/player/`, `src/combat/damage.ts`.
@@ -31,7 +31,9 @@ Full spec: `ricochet-survivors-prompt.md`. It is kept up to date with later deci
 - Systems are pure TypeScript with no Phaser import, so they can be tested. `*View` classes draw.
 - Frames are split into slices of at most 1/120 s. Systems push events; the scene plays the effects.
 - Mint means the player's and safe. Coral means it can hurt the player. Use neither for anything else.
-- Obstacles are axis-aligned rects. `tests/arena.test.ts` enforces spacing and lane width.
+- Obstacles are rects with an optional corner radius (`round`), so circles and capsules work too. `tests/arena.test.ts` enforces spacing and lane width in every arena.
+- `Run.travelling` pauses the run until `arrive()`. `Run.obstacles` is refilled in place, because every system shares it.
+- Sizes of solid things live in `PROPS`. A drawing must never reach past them, and floor details must look flat.
 - `Run.choice` (cards) and `Run.reward` (chest item) pause the run until `Run.pick(index)` or `Run.takeReward()`.
 - Pink means an enemy attack or its warning. Every boss attack needs a warning and a way out.
 - A new weapon needs a `ShotSound`, a sound recipe, an `AUDIO.sounds` entry and a `BARREL` size.

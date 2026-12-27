@@ -1,13 +1,15 @@
 import type Phaser from 'phaser';
 import type { BossState } from '../boss/BossBrain';
-import { ARENA, BOSS, ENEMY_AI, FEEL, RANGED } from '../config/balance';
+import { ARENA, ARENA_ORDER, BOSS, ENEMY_AI, FEEL, RANGED, type ArenaId } from '../config/balance';
 import { COLOR } from '../config/theme';
 import { lineAcross } from '../core/geometry';
 import { DEPTH } from '../scenes/depth';
-import { DETAIL, makeTextures } from './art';
+import { DETAIL, enemyTexture, makeTextures } from './art';
 import type { Enemy, EnemyShot } from './EnemySystem';
 
 export class EnemyView {
+  /** Decides what new zombies wear. */
+  arena: ArenaId = ARENA_ORDER[0]!;
   private readonly images = new Map<Enemy, Phaser.GameObjects.Image>();
   private readonly flashUntil = new Map<Enemy, number>();
   private readonly under: Phaser.GameObjects.Graphics;
@@ -59,7 +61,7 @@ export class EnemyView {
   private imageFor(e: Enemy): Phaser.GameObjects.Image {
     let image = this.images.get(e);
     if (!image) {
-      image = this.scene.add.image(e.x, e.y, e.boss ? e.boss.id : e.kind).setDepth(DEPTH.enemies);
+      image = this.scene.add.image(e.x, e.y, e.boss || e.kind === 'boss' ? e.boss!.id : enemyTexture(e.kind, this.arena)).setDepth(DEPTH.enemies);
       image.setData('phase', Math.random() * Math.PI * 2);
       this.images.set(e, image);
     }

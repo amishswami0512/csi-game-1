@@ -17,6 +17,7 @@ You are Dot Merriweather, a bell-ringer's apprentice who lost the one part of th
 - **Mint bullets are safe.** They only hurt enemies.
 - **Coral bullets hurt you too.** They have bounced once, do half damage, and vanish on the next wall.
 - Every bullet is gone 1 second after you fire it.
+- Every 10 waves you travel to a new arena: a cemetery, a pirate ship, then Christmas in Antarctica.
 - Collect crystals to level up. Bosses come every 3 waves, with a bigger one every 10, and each drops a chest with an item.
 
 ## Run it on your computer

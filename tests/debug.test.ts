@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
-import { OBSTACLES } from '../src/arena/layout';
 import { WEAPONS } from '../src/config/balance';
 import { Run } from '../src/run/Run';
 import { loadSettings, saveSettings } from '../src/run/settings';
 import { debugEnabled } from '../src/ui/DebugPanel';
 import { seeded } from './rng';
+import { OBSTACLES } from './surface';
 
 it('debug mode is off unless asked for', () => {
   for (const url of ['', '?debug=0', '?debug', '?debug=true', '?x=1']) expect(debugEnabled(url)).toBe(false);

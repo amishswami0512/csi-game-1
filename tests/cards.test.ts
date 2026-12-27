@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { OBSTACLES } from '../src/arena/layout';
 import { BulletSystem, type BulletEvent, type Circle } from '../src/bullets/BulletSystem';
 import { applyCard, rollAttribute, rollCards, type Attribute } from '../src/cards/cards';
 import { applyLevelLock, rarityOdds, rollRarity, rollWeapon } from '../src/cards/rarity';
@@ -9,6 +8,7 @@ import { Run } from '../src/run/Run';
 import { aimPellets, Gun } from '../src/weapons/Gun';
 import { GemSystem } from '../src/xp/GemSystem';
 import { seeded } from './rng';
+import { OBSTACLES } from './surface';
 
 const weapon = (name: string) => WEAPONS.find((w) => w.name === name)!;
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);

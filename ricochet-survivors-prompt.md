@@ -140,8 +140,18 @@ Every boss drops a chest holding one item, rolled with the odds above. Opening i
 ## Story
 Dot Merriweather, a bell-ringer's apprentice, lost the clapper of the Evening Bell that kept the dead of Low Vesper asleep. All names, bios and lines are original and live in `src/lore/lore.ts`. They appear in boss intros, short one-liners and a codex, and never slow play.
 
-## Arena
-2400 × 1600 with a following camera. Boundary walls plus many pillars and short walls, placed so any open spot is within about 220 px of a surface. This keeps every shot risky. Leave lanes wide enough for large waves. Enemies must path around obstacles without getting stuck.
+## Arenas
+Three arenas, 10 waves each, then round again **[default order]**:
+
+| Waves | Arena | Look |
+|---|---|---|
+| 1–10 | The Echo Yard | Cemetery: stone columns, tombs, the great bell, crows, fireflies |
+| 11–20 | The Unpaid Debt | Pirate ship: masts, barrels, longboats, cannons, moving sea, gulls |
+| 21–30 | The Last Noel | Antarctic Christmas: igloos, trees with lights, candy canes, snowfall, penguins |
+
+After an arena's last wave there is a 6 s break, then a short travel screen. Health, weapon, items, loose XP and unopened chests come along. Each arena has its own music, and zombies dress for it. Obstacles may be round, and drawings match what bullets hit exactly.
+
+Every arena is 2400 × 1600 with a following camera. Boundary walls plus many obstacles, placed so any open spot is within about 220 px of a surface. This keeps every shot risky. Leave lanes wide enough for large waves. Enemies must path around obstacles without getting stuck.
 
 ## Look, sound and UI
 - Clean, colourful, modern vector style drawn in code or from CC0 assets. Not pixel art, not realistic. Readability beats effects.
@@ -163,7 +173,7 @@ With `?debug=1`, allow setting level, weapon and wave, spawning the boss and tog
 6. Production build and deployment to Vercel, with step-by-step instructions and a README.
 
 ## Tests
-Unit test (Vitest): bullet arming, damage halving, second-contact removal and 1 s lifetime; rarity odds totalling 100% at any Luck; level-lock downgrade; chest drops; Observation charges and cooldown; boss schedule. Playtest each phase for stuck bullets and stuck enemies.
+Unit test (Vitest): bullet arming, damage halving, second-contact removal and 1 s lifetime; rarity odds totalling 100% at any Luck; level-lock downgrade; chest drops; Observation charges and cooldown; boss schedule; arena layouts, round obstacles and travel. Playtest each phase for stuck bullets and stuck enemies.
 
 ## Out of scope
 No leaderboards. Do not build Google sign-in, profiles, friends, run history or multiplayer now. Keep run results in one clean object so they can be added later.

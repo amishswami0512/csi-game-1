@@ -327,6 +327,12 @@ export const RECIPES: Record<SoundName, Recipe> = {
     for (const f of [587, 740, 880, 1175]) s.tone(0.55, 1.3, 'triangle', f, f, 0.3, 0.04);
     return 1.9;
   },
+  travel(s) {
+    s.hiss(0, 1.3, 'bandpass', 250, 2400, 1.2, 0.9, 0.5);
+    s.tone(0, 1.2, 'sine', 70, 180, 0.7, 0.3);
+    notes(s, [440, 587, 659, 880], 0.16, 0.9, 'sine', 0.4);
+    return 1.5;
+  },
   crystal(s) {
     s.tone(0, 0.8, 'sine', 784, 784, 0.6);
     notes(s, [784, 988, 1175, 1568, 1976], 0.05, 0.5, 'sine', 0.5);

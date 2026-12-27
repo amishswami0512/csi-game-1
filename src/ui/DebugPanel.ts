@@ -1,6 +1,6 @@
-import { BOSS_ORDER, RARITIES, WEAPONS } from '../config/balance';
+import { ARENA_ORDER, BOSS_ORDER, RARITIES, TRAVEL, WEAPONS } from '../config/balance';
 import { ITEMS } from '../items/items';
-import { BOSS_LORE } from '../lore/lore';
+import { ARENA_LORE, BOSS_LORE } from '../lore/lore';
 import type { Run } from '../run/Run';
 import { el, uiRoot } from './dom';
 
@@ -21,6 +21,7 @@ export class DebugPanel {
     this.choose('Get item', ITEMS.map((x) => x.name), (r, i) => r.gain(ITEMS[i]!.id));
     this.choose('Cards', RARITIES, (r, i) => r.offerCards(RARITIES[i]!));
 
+    this.choose('Arena', ARENA_ORDER.map((id) => ARENA_LORE[id].name), (r, i) => r.startWave(i * TRAVEL.wavesPerArena + 1));
     const bosses = [...BOSS_ORDER.mini, ...BOSS_ORDER.major];
     this.choose('Boss', bosses.map((id) => BOSS_LORE[id].name), (r, i) => r.spawnBoss(bosses[i]!));
     this.action('Mini chest', (r) => r.dropChest(r.player.x + 90, r.player.y, 'mini'));

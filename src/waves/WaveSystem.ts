@@ -69,6 +69,11 @@ export class WaveSystem {
     this.timer = 0.1;
   }
 
+  /** Changes how long the current break lasts. */
+  setBreak(time: number): void {
+    this.timer = time;
+  }
+
   update(dt: number, live: number): WaveTick {
     const tick: WaveTick = { started: false, cleared: false, spawns: 0 };
     this.timer -= dt;
@@ -79,6 +84,8 @@ export class WaveSystem {
       this.active = true;
       this.timer = 0;
       tick.started = true;
+      // The first enemy waits a moment, in case this wave is somewhere else.
+      return tick;
     }
     while (this.waiting > 0 && this.timer <= 0 && live + tick.spawns < WAVES.maxLive) {
       this.timer += WAVES.spawnWindow / waveSize(this.wave);

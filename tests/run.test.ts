@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { OBSTACLES } from '../src/arena/layout';
 import { Run } from '../src/run/Run';
 import { seeded } from './rng';
+import { OBSTACLES } from './surface';
 
 const DT = 1 / 60;
 

@@ -1,8 +1,9 @@
-import { BOSS_ORDER, type EnemyKind } from '../config/balance';
+import { paintProp } from '../arena/propArt';
+import { ARENA_ORDER, BOSS_ORDER, type ArenaId, type EnemyKind, type PropKind } from '../config/balance';
 import { RARITY_COLOR } from '../config/theme';
 import { portrait } from '../enemies/art';
 import { ITEMS } from '../items/items';
-import { BOSS_LORE, ENEMY_LORE, HERO, STORY } from '../lore/lore';
+import { ARENA_LORE, BOSS_LORE, ENEMY_LORE, HERO, STORY } from '../lore/lore';
 import { el } from './dom';
 import { ITEM_ICON } from './icons';
 import { Screen } from './Screen';
@@ -12,6 +13,8 @@ const DOT = `<svg viewBox="0 0 92 92" aria-hidden="true" stroke="#0f232c" stroke
   <ellipse cx="42" cy="30" rx="38" ry="10" fill="#f2c14e"/><path d="M22 28c0-26 40-26 40 0z" fill="#f2c14e"/><path d="M22 28h40v-6H22z" fill="#c9485b"/>
   <circle cx="50" cy="48" r="2.5" fill="#0f232c"/><circle cx="62" cy="48" r="2.5" fill="#0f232c"/><path d="M50 58q7 6 13-1" fill="none"/>
 </svg>`;
+
+const LANDMARK: Record<ArenaId, PropKind> = { yard: 'bell', ship: 'mainmast', snow: 'tree' };
 
 type Fill = (body: HTMLElement) => void;
 
@@ -30,6 +33,9 @@ const TABS: readonly (readonly [string, Fill])[] = [
   ['Dot', (body) => {
     entry(body, DOT, HERO.name, HERO.role, HERO.bio[0]);
     el('p', '', body, HERO.bio[1]);
+  }],
+  ['Places', (body) => {
+    for (const id of ARENA_ORDER) entry(body, paintProp(LANDMARK[id]), ARENA_LORE[id].name, '', ARENA_LORE[id].bio);
   }],
   ['The restless', (body) => {
     for (const kind of Object.keys(ENEMY_LORE) as EnemyKind[]) entry(body, portrait(kind), ENEMY_LORE[kind].name, '', ENEMY_LORE[kind].bio);

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { BOSSES, ENEMIES, type BossId, type EnemyKind } from '../config/balance';
+import { ARENA_ORDER, BOSSES, ENEMIES, type ArenaId, type BossId, type EnemyKind } from '../config/balance';
 import { BOSS_COLOR, COLOR } from '../config/theme';
 
 /** Textures are drawn larger than life so they stay sharp on scaled displays. */
@@ -189,29 +189,62 @@ const BOSS_ART: Record<BossId, (ctx: Ctx, r: number, body: string) => void> = {
   },
 };
 
+/** What the local dead are wearing. The Echo Yard's never dressed up. */
+const COSTUME: Partial<Record<ArenaId, (ctx: Ctx, r: number) => void>> = {
+  ship(ctx, r) {
+    // A knotted bandana.
+    for (const side of [-1, 1]) {
+      shape(ctx, '#7d2c40', () => ctx.ellipse(-r * 0.86, side * r * 0.2, r * 0.3, r * 0.13, side * -0.5, 0, Math.PI * 2));
+    }
+    shape(ctx, '#96354c', () => ctx.arc(-r * 0.2, 0, r * 0.54, 0, Math.PI * 2));
+    ctx.fillStyle = '#f1e3c8';
+    for (const [x, y] of [[-0.42, -0.2], [-0.05, -0.26], [-0.22, 0.02], [-0.44, 0.24], [-0.02, 0.24]] as const) {
+      ctx.beginPath();
+      ctx.arc(x * r, y * r, r * 0.07, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
+  snow(ctx, r) {
+    // A bobble hat with a fur brim.
+    shape(ctx, '#f4f8fb', () => ctx.arc(-r * 0.18, 0, r * 0.6, 0, Math.PI * 2));
+    shape(ctx, '#96354c', () => ctx.arc(-r * 0.24, 0, r * 0.44, 0, Math.PI * 2));
+    shape(ctx, '#f4f8fb', () => ctx.arc(-r * 0.62, r * 0.22, r * 0.2, 0, Math.PI * 2));
+  },
+};
+
+export const enemyTexture = (kind: EnemyKind, arena: ArenaId): string => `${kind}-${arena}`;
+
 export const isBoss = (who: EnemyKind | BossId): who is BossId => who in BOSSES;
 
 /** Draws an enemy or boss, facing right, around the origin. */
-function paint(ctx: Ctx, who: EnemyKind | BossId): void {
+function paint(ctx: Ctx, who: EnemyKind | BossId, arena?: ArenaId): void {
   ctx.lineWidth = 2.5;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = INK;
   if (isBoss(who)) BOSS_ART[who](ctx, BOSSES[who].radius, css(BOSS_COLOR[who]));
-  else ART[who](ctx, ENEMIES[who].radius, css(COLOR[who]));
+  else {
+    ART[who](ctx, ENEMIES[who].radius, css(COLOR[who]));
+    // Small enough that the body colour still says which kind it is.
+    if (arena) COSTUME[arena]?.(ctx, ENEMIES[who].radius * (who === 'fast' ? 0.5 : 0.7));
+  }
 }
 
 const halfSize = (who: EnemyKind | BossId): number => (isBoss(who) ? BOSSES[who] : ENEMIES[who]).radius + PAD;
 
 export function makeTextures(scene: Phaser.Scene): void {
-  for (const who of [...Object.keys(ART), ...Object.keys(BOSS_ART)] as (EnemyKind | BossId)[]) {
-    if (scene.textures.exists(who)) continue;
+  const make = (key: string, who: EnemyKind | BossId, arena?: ArenaId): void => {
+    if (scene.textures.exists(key)) return;
     const half = halfSize(who);
-    const texture = scene.textures.createCanvas(who, half * 2 * DETAIL, half * 2 * DETAIL)!;
+    const texture = scene.textures.createCanvas(key, half * 2 * DETAIL, half * 2 * DETAIL)!;
     const ctx = texture.getContext();
     ctx.scale(DETAIL, DETAIL);
     ctx.translate(half, half);
-    paint(ctx, who);
+    paint(ctx, who, arena);
     texture.refresh();
+  };
+  for (const id of Object.keys(BOSS_ART) as BossId[]) make(id, id);
+  for (const kind of Object.keys(ART) as EnemyKind[]) {
+    for (const arena of ARENA_ORDER) make(enemyTexture(kind, arena), kind, arena);
   }
 }
 

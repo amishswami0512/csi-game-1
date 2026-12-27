@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { OBSTACLES } from '../src/arena/layout';
 import { rarityOdds } from '../src/cards/rarity';
 import { CHEST, GEMS, ITEM, RARITIES, xpToNext } from '../src/config/balance';
 import { Inventory, ITEMS, itemInfo, rollItem } from '../src/items/items';
 import { Run } from '../src/run/Run';
 import { seeded } from './rng';
+import { OBSTACLES } from './surface';
 
 const DT = 1 / 120;
 const start = (seed = 1) => {

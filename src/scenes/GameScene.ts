@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import { drawArena } from '../arena/ArenaView';
-import { OBSTACLES } from '../arena/layout';
+import { ArenaView } from '../arena/ArenaView';
+import { ARENAS } from '../arena/layout';
 import { Music } from '../audio/Music';
 import { Sfx } from '../audio/Sfx';
 import { BulletView } from '../bullets/BulletView';
-import { ARENA, BOSS, CAMERA, FEEL, SIM, type BossId } from '../config/balance';
+import { ARENA, ARENA_ORDER, BOSS, CAMERA, FEEL, SIM, type ArenaId, type BossId } from '../config/balance';
 import { BOSS_COLOR, COLOR } from '../config/theme';
 import { lineAcross } from '../core/geometry';
 import { EnemyView } from '../enemies/EnemyView';
@@ -20,6 +20,7 @@ import { loadSettings, saveSettings } from '../run/settings';
 import { DebugPanel, debugEnabled } from '../ui/DebugPanel';
 import { GameOver } from '../ui/GameOver';
 import { ChestOpen } from '../ui/ChestOpen';
+import { Curtain } from '../ui/Curtain';
 import { Codex } from '../ui/Codex';
 import { Hud } from '../ui/Hud';
 import { LevelUp } from '../ui/LevelUp';
@@ -49,6 +50,8 @@ export class GameScene extends Phaser.Scene {
   private enemyView!: EnemyView;
   private effects!: Effects;
   private gemView!: GemView;
+  private arenaView!: ArenaView;
+  private curtain: Curtain | null = null;
   private chestView!: ChestView;
   private chestOpen: ChestOpen | null = null;
   private voice!: Voice;
@@ -76,11 +79,12 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     this.sfx.prepare();
-    drawArena(this, OBSTACLES);
-    this.run = new Run(OBSTACLES);
+    this.arenaView = new ArenaView(this);
+    this.run = new Run(ARENAS[ARENA_ORDER[0]!], Math.random, true);
     this.playerView = new PlayerView(this);
     this.bulletView = new BulletView(this);
     this.enemyView = new EnemyView(this);
+    this.showArena();
     this.gemView = new GemView(this);
     this.chestView = new ChestView(this);
     this.effects = new Effects(this);
@@ -111,6 +115,8 @@ export class GameScene extends Phaser.Scene {
       this.hud.destroy();
       this.game.events.off('blur', this.pause, this);
       this.closeCards();
+      this.curtain?.destroy();
+      this.curtain = null;
       this.debug?.destroy();
       this.debug = null;
       this.open(null);
@@ -128,7 +134,7 @@ export class GameScene extends Phaser.Scene {
     const moveX = Number(keys.right.isDown) - Number(keys.left.isDown);
     const moveY = Number(keys.down.isDown) - Number(keys.up.isDown);
     this.updateAim();
-    const running = this.playing && !this.screen;
+    const running = this.playing && !this.screen && !this.curtain;
     for (let i = 0; running && i < slices; i++) run.step(dt / slices, moveX, moveY);
     const now = this.time.now / 1000;
     for (const event of run.events) this.show(event, now);
@@ -138,6 +144,7 @@ export class GameScene extends Phaser.Scene {
 
     this.updateCamera(dt);
     this.updateAim();
+    this.arenaView.update(now, dt, run.player);
     this.playerView.update(dt, run.player, run.weapon.sound, run.observation, now);
     this.enemyView.draw(run.foes.enemies, run.foes.shots, now);
     this.bulletView.draw(run.bullets.bullets, now);
@@ -292,14 +299,42 @@ export class GameScene extends Phaser.Scene {
         if (event.wave === 1) this.say('start', now);
         break;
       case 'waveCleared':
-        hud.banner('Wave cleared', 'Some health restored');
+        if (event.leaving) hud.banner('Wave cleared', 'Leaving soon. Grab your chest!');
+        else hud.banner('Wave cleared', 'Some health restored');
         sfx.play('waveClear');
         this.say('waveClear', now);
+        break;
+      case 'travel':
+        sfx.play('travel');
+        this.travel(event.to);
         break;
       case 'playerDied':
         this.die();
         break;
     }
+  }
+
+  /** Dresses the scene for the arena the run is in. */
+  private showArena(): void {
+    const { arena, player } = this.run;
+    this.arenaView.build(arena);
+    this.enemyView.arena = arena;
+    this.music.arena = arena;
+    this.look.set(player.x, player.y);
+    this.updateCamera(0);
+  }
+
+  private travel(to: ArenaId): void {
+    this.curtain?.destroy();
+    this.curtain = new Curtain(to, () => {
+      this.run.arrive();
+      this.showArena();
+    }, () => {
+      this.curtain = null;
+      this.say(to, this.time.now / 1000);
+      // If the player looked away in the meantime, wait for them.
+      if (!document.hasFocus()) this.pause();
+    });
   }
 
   private say(cue: Cue, now: number): void {
@@ -354,7 +389,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private pause(): void {
-    if (!this.playing || this.screen || this.run.over) return;
+    if (!this.playing || this.screen || this.curtain || this.run.over) return;
     const reopen = (): void => {
       this.open(null);
       this.pause();

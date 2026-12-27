@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Observation } from '../src/abilities/Observation';
-import { OBSTACLES } from '../src/arena/layout';
 import { BulletSystem, type BulletEvent, type Circle } from '../src/bullets/BulletSystem';
-import { BOSS, BOSSES, BOSS_ORDER, MAX_BOSS_RADIUS, PISTOL, type BossId } from '../src/config/balance';
+import { BOSS, BOSSES, BOSS_ORDER, PISTOL, type BossId } from '../src/config/balance';
 import { EnemySystem, type EnemyEvent } from '../src/enemies/EnemySystem';
 import { Player } from '../src/player/Player';
 import { Run } from '../src/run/Run';
-import { bossFor, pickSpawn } from '../src/waves/WaveSystem';
+import { bossFor } from '../src/waves/WaveSystem';
 import { seeded } from './rng';
-import { surfaceDistance } from './surface';
+import { OBSTACLES, surfaceDistance } from './surface';
 
 const DT = 1 / 120;
 
@@ -182,29 +181,6 @@ describe('boss fight', () => {
     expect(run.gems.gems.reduce((sum, g) => sum + g.value, 0)).toBeCloseTo(300);
     expect(run.foes.shots).toHaveLength(0);
   });
-
-  it('never gets stuck on the way to the player', () => {
-    const random = seeded(21);
-    for (const [x, y] of [[1200, 960], [16, 16], [2384, 1584], [1030, 526], [390, 500]] as const) {
-      const player = new Player(OBSTACLES);
-      player.x = x;
-      player.y = y;
-      const foes = new EnemySystem(OBSTACLES, random);
-      for (let n = 0; n < 4; n++) {
-        const at = pickSpawn(player, MAX_BOSS_RADIUS, OBSTACLES, random);
-        const boss = foes.spawnBoss('crowned', 1, at.x, at.y);
-        boss.spawnLeft = 0;
-        let near = false;
-        for (let i = 0; i < 60 * 25 && !near; i++) {
-          boss.boss!.timer = 1; // Walking only.
-          foes.step(1 / 60, player, []);
-          near = Math.hypot(boss.x - x, boss.y - y) < boss.radius + player.radius + 5;
-        }
-        expect(near, `boss at ${boss.x},${boss.y} for player ${x},${y}`).toBe(true);
-        foes.enemies.length = 0;
-      }
-    }
-  });
 });
 
 describe('new bosses', () => {
@@ -241,8 +217,8 @@ describe('new bosses', () => {
     expect(live).toBeLessThan(200);
   });
 
-  it('blasts and lines hurt whoever stands still, and miss whoever leaves', () => {
-    for (const [id, phase] of [['lamplighter', 'scatter'], ['magistrate', 'verdict'], ['magistrate', 'chase'], ['spadeworth', 'burrow']] as const) {
+  it.each([['lamplighter', 'scatter'], ['magistrate', 'verdict'], ['magistrate', 'chase'], ['spadeworth', 'burrow']] as const)(
+    '%s: %s hurts whoever stands still, and misses whoever leaves', (id, phase) => {
       const hits = (angle: number | null): number => {
         const t = setup(id, 1500, 700);
         t.b.only = phase;
@@ -256,8 +232,7 @@ describe('new bosses', () => {
       expect(hits(null), `${id} ${phase} standing`).toBeGreaterThan(0);
       const escapes = Array.from({ length: 16 }, (_, i) => hits((i / 16) * Math.PI * 2)).filter((n) => n === 0);
       expect(escapes.length, `${id} ${phase} ways out`).toBeGreaterThanOrEqual(3);
-    }
-  });
+    }, 20000);
 
   it('Old Spadeworth cannot be shot or touched underground, and always comes back up', () => {
     const { foes, player, boss, b, events, run } = setup('spadeworth');

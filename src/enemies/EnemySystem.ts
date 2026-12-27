@@ -75,15 +75,20 @@ export class EnemySystem {
   readonly shots: EnemyShot[] = [];
   /** Zombies this close to the player walk slower. Bosses do not. */
   slow = { radius: 0, factor: 1 };
-  private readonly flow: FlowField;
+  private flow!: FlowField;
   /** Bosses are wide, so they path with more room around walls. */
-  private readonly bossFlow: FlowField;
+  private bossFlow!: FlowField;
   private readonly brain: BossBrain;
 
   constructor(private readonly obstacles: readonly Rect[], private readonly random: () => number = Math.random) {
-    this.flow = new FlowField(obstacles, ARENA.width, ARENA.height);
-    this.bossFlow = new FlowField(obstacles, ARENA.width, ARENA.height, MAX_BOSS_RADIUS);
+    this.remap();
     this.brain = new BossBrain(this, obstacles, random);
+  }
+
+  /** Works out the paths again. Needed whenever the obstacles change. */
+  remap(): void {
+    this.flow = new FlowField(this.obstacles, ARENA.width, ARENA.height);
+    this.bossFlow = new FlowField(this.obstacles, ARENA.width, ARENA.height, MAX_BOSS_RADIUS);
   }
 
   spawn(kind: EnemyKind, wave: number, x: number, y: number): Enemy {

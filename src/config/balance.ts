@@ -17,13 +17,48 @@ export const ARENA = {
   /** Narrowest lane allowed between two surfaces. */
   minLane: 100,
   spawn: { x: 1200, y: 960 },
-  pillar: 64,
-  block: 96,
-  wallLength: 200,
-  wallThickness: 40,
-  /** Thickness of the drawn boundary wall, outside the playable area. */
-  boundaryThickness: 48,
 } as const;
+
+export type ArenaId = 'yard' | 'ship' | 'snow';
+/** The order arenas are visited in. After the last, it starts again. */
+export const ARENA_ORDER: readonly ArenaId[] = ['yard', 'ship', 'snow'];
+
+export const TRAVEL = {
+  /** Waves fought in each arena before moving on. */
+  wavesPerArena: 10,
+  /** A longer pause before leaving, to collect the chest. */
+  breakTime: 6,
+  /** Chests left behind come along, and land this far from the player. */
+  chestDistance: 95,
+} as const;
+
+export type PropKind =
+  | 'column' | 'bell' | 'tomb' | 'wall'
+  | 'mainmast' | 'mast' | 'barrel' | 'crate' | 'cargo' | 'cannon' | 'longboat'
+  | 'tree' | 'pine' | 'igloo' | 'present' | 'candy' | 'ice' | 'snowman' | 'sleigh';
+
+/** Size and corner radius of everything bullets bounce off. The drawing matches these exactly. */
+export const PROPS: Record<PropKind, { readonly w: number; readonly h: number; readonly round: number }> = {
+  column: { w: 64, h: 64, round: 32 },
+  bell: { w: 96, h: 96, round: 48 },
+  tomb: { w: 96, h: 96, round: 10 },
+  wall: { w: 200, h: 40, round: 8 },
+  mainmast: { w: 120, h: 120, round: 60 },
+  mast: { w: 96, h: 96, round: 48 },
+  barrel: { w: 64, h: 64, round: 32 },
+  crate: { w: 92, h: 92, round: 5 },
+  cargo: { w: 190, h: 56, round: 8 },
+  cannon: { w: 110, h: 58, round: 20 },
+  longboat: { w: 220, h: 80, round: 40 },
+  tree: { w: 130, h: 130, round: 65 },
+  pine: { w: 76, h: 76, round: 38 },
+  igloo: { w: 136, h: 136, round: 68 },
+  present: { w: 74, h: 74, round: 8 },
+  candy: { w: 200, h: 34, round: 17 },
+  ice: { w: 190, h: 48, round: 14 },
+  snowman: { w: 64, h: 64, round: 32 },
+  sleigh: { w: 170, h: 84, round: 32 },
+};
 
 export const BULLET = {
   /** Bounces a bullet survives. The contact after the last one removes it. Never upgraded. */
@@ -356,7 +391,7 @@ export const VOICE: {
   gap: 12,
   showTime: 3,
   chance: { ownHit: 0.35, dodge: 0.3, waveClear: 0.6 },
-  always: ['start', 'majorDown', 'legendary', 'revive', 'timeStop'],
+  always: ['start', 'ship', 'snow', 'yard', 'majorDown', 'legendary', 'revive', 'timeStop'],
 };
 
 export const SCORE = { perKill: 10, perWave: 250 } as const;
@@ -367,11 +402,27 @@ export const CAMERA = {
   viewHeight: 844,
   followTime: 0.09,
   /** How far past the boundary the camera may look. */
-  margin: 90,
+  margin: 130,
   maxPixelRatio: 2,
 } as const;
 
+/** Things that only make an arena look alive. */
+export const SCENERY = {
+  shadow: 12,
+  decals: 44,
+  decalGap: 150,
+  decalAlpha: 0.8,
+  critters: 18,
+  /** Animals react when the player is this close. */
+  startle: 230,
+  waddle: 26,
+  flakes: 90,
+  fireflies: 26,
+} as const;
+
 export const FEEL = {
+  /** Seconds for the curtain to close or open, and to stay shut between arenas. */
+  travel: { cover: 0.55, hold: 2.3 },
   /** Trail lengths, as seconds of travel. */
   freshTrail: 0.045,
   bouncedTrail: 0.17,
@@ -453,6 +504,7 @@ export const AUDIO = {
     chestDrop: sound(0.5, 0, true), chestShake: sound(0.4, 0, true),
     openCommon: sound(0.45, 0, true), openUncommon: sound(0.45, 0, true), openRare: sound(0.5, 0, true),
     openEpic: sound(0.5, 0, true), openLegendary: sound(0.4, 0, true),
+    travel: sound(0.5, 0, true),
     crystal: sound(0.5, 0, true), timeStop: sound(0.6, 0, true), toll: sound(0.6, 0, true), revive: sound(0.6, 0, true),
     waveStart: sound(0.4, 0, true), waveClear: sound(0.4, 0, true), gameOver: sound(0.6, 0, true),
     uiHover: sound(0.12, 0.03), uiClick: sound(0.35, 0, true),

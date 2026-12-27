@@ -1,4 +1,4 @@
-import type { BossId, EnemyKind } from '../config/balance';
+import type { ArenaId, BossId, EnemyKind } from '../config/balance';
 
 /** Everything the game says about its world. Nothing here affects play. */
 
@@ -23,6 +23,21 @@ export const ENEMY_LORE: Record<EnemyKind, { readonly name: string; readonly bio
   fast: { name: 'Latecomer', bio: 'Missed the last cart home in life and has been running for it ever since. Fragile, but quick.' },
   tank: { name: 'Pallbearer', bio: 'Carried half the town up the hill and never set anything down gently. Takes a great deal of convincing.' },
   ranged: { name: 'Heckler', bio: 'Sat at the back of every town meeting. Death has given them something to throw. Watch for the white glow before the shot.' },
+};
+
+export const ARENA_LORE: Record<ArenaId, { readonly name: string; readonly travel: string; readonly bio: string }> = {
+  yard: {
+    name: 'The Echo Yard', travel: 'Back where it started. Somebody has tidied up.',
+    bio: 'Low Vesper\'s cemetery, walled with old bell metal. The great bell hangs in the middle, silent and slightly embarrassed.',
+  },
+  ship: {
+    name: 'The Unpaid Debt', travel: 'Somebody sold the clapper to a ship. The ship has already sailed.',
+    bio: 'A pirate ship crewed by men who drowned owing each other money. The deck is all brass and hard oak, and nothing you fire at it stays fired.',
+  },
+  snow: {
+    name: 'The Last Noel', travel: 'The trail goes south. All the way south. They have a tree.',
+    bio: 'An Antarctic outpost where it has been Christmas Eve for sixty years. The penguins put the lights up and nobody has dared to take them down.',
+  },
 };
 
 export interface BossLore {
@@ -67,11 +82,14 @@ export const BOSS_LORE: Record<BossId, BossLore> = {
 };
 
 export type Cue =
-  | 'start' | 'ownHit' | 'lowHealth' | 'waveClear' | 'miniDown' | 'majorDown' | 'dodge' | 'legendary' | 'chest' | 'revive' | 'timeStop';
+  | 'start' | ArenaId | 'ownHit' | 'lowHealth' | 'waveClear' | 'miniDown' | 'majorDown' | 'dodge' | 'legendary' | 'chest' | 'revive' | 'timeStop';
 
 /** Dot's one-liners. */
 export const LINES: Record<Cue, readonly string[]> = {
   start: ['Right. Nobody panic. Especially me.', 'It is in here somewhere. Probably.', 'Evening, all. Back to bed, please.'],
+  yard: ['Home again. Mostly dead, but home.', 'I never thought I would miss this place.'],
+  ship: ['I get seasick, by the way.', 'Permission to come aboard? No? Too late.'],
+  snow: ['Why does everyone get a present except me?', 'Ice bounces. Of course it does.'],
   ownHit: ['I meant to do that.', 'That one was a warning. To me.', 'Whose side are you on?', 'Ow. Good shot, though.', 'We talked about this, bullet.'],
   lowHealth: ['I have had worse. I have not, actually.', 'Still upright. Mostly.', 'This is fine. Is this fine?'],
   waveClear: ['Lovely. Stay down this time.', 'And that is why we knock.', 'Quick breather. Very quick.', 'Has anyone seen a clapper? No?'],

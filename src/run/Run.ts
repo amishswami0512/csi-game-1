@@ -1,8 +1,9 @@
 import { BulletSystem, type BulletEvent } from '../bullets/BulletSystem';
 import { Observation } from '../abilities/Observation';
 import { applyCard, rollCards, type Card } from '../cards/cards';
-import { BOSS, BOSSES, BULLET_AI, CHEST, ENEMIES, GEMS, ITEM, LEVEL, PISTOL, PLAYER, WAVES, WEAPONS, xpToNext, type BossId, type BossTier, type Rarity, type WeaponStats } from '../config/balance';
-import type { Rect } from '../core/geometry';
+import { ARENA, ARENA_ORDER, BOSS, BOSSES, BULLET_AI, CHEST, ENEMIES, GEMS, ITEM, LEVEL, PISTOL, PLAYER, TRAVEL, WAVES, WEAPONS, xpToNext, type ArenaId, type BossId, type BossTier, type Rarity, type WeaponStats } from '../config/balance';
+import { ARENAS, arenaFor } from '../arena/layout';
+import { pushOut, type Rect } from '../core/geometry';
 import { EnemySystem, type Enemy, type EnemyEvent } from '../enemies/EnemySystem';
 import type { BossEvent } from '../boss/BossBrain';
 import { Inventory, rollItem, type ItemId, type ItemInfo } from '../items/items';
@@ -27,7 +28,10 @@ export type RunEvent =
   | { type: 'timeStopped' | 'timeResumed' | 'revived' }
   | { type: 'toll'; radius: number }
   | { type: 'levelUp'; level: number }
-  | { type: 'waveStarted' | 'waveCleared'; wave: number };
+  | { type: 'waveStarted'; wave: number }
+  /** `leaving` means the next wave is in another arena. */
+  | { type: 'waveCleared'; wave: number; leaving: boolean }
+  | { type: 'travel'; to: ArenaId };
 
 export interface Chest {
   readonly x: number;
@@ -71,7 +75,15 @@ export class Run {
   private readonly bulletEvents: BulletEvent<Enemy>[] = [];
   private readonly enemyEvents: EnemyEvent[] = [];
 
-  constructor(private readonly obstacles: readonly Rect[], private readonly random: () => number = Math.random) {
+  /** Everything solid in the current arena. Shared with the other systems, so it is refilled, never replaced. */
+  private readonly obstacles: Rect[];
+  arena: ArenaId = ARENA_ORDER[0]!;
+  /** Where the player is headed. The run is paused until `arrive()`. */
+  travelling: ArenaId | null = null;
+
+  /** With `tour`, the run moves to another arena every few waves. Without it, it stays put. */
+  constructor(start: readonly Rect[], private readonly random: () => number = Math.random, private readonly tour = false) {
+    const obstacles = (this.obstacles = [...start]);
     this.player = new Player(obstacles);
     this.bullets = new BulletSystem<Enemy>(obstacles, this.dodge);
     this.foes = new EnemySystem(obstacles, random);
@@ -87,7 +99,7 @@ export class Run {
   }
 
   step(dt: number, moveX: number, moveY: number): void {
-    if (this.over || this.choice || this.reward) return;
+    if (this.over || this.choice || this.reward || this.travelling) return;
     this.time += dt;
     const { player, foes } = this;
     player.step(dt, moveX, moveY);
@@ -118,7 +130,7 @@ export class Run {
 
   /** The R key. Does nothing while it is already active or cooling down. */
   activateObservation(): void {
-    if (this.over || this.choice || this.reward) return;
+    if (this.over || this.choice || this.reward || this.travelling) return;
     if (this.observation.activate(this.player.dodgeCharges)) this.events.push({ type: 'observationOn' });
   }
 
@@ -283,9 +295,13 @@ export class Run {
     const { waves, player } = this;
     const tick = waves.update(dt, this.foes.enemies.length);
     if (tick.started) {
-      this.events.push({ type: 'waveStarted', wave: waves.wave });
-      const boss = bossFor(waves.wave);
-      if (boss) this.spawnBoss(boss);
+      const next = arenaFor(waves.wave);
+      if (this.tour && next !== this.arena) {
+        this.travelling = next;
+        this.events.push({ type: 'travel', to: next });
+        return;
+      }
+      this.announceWave();
     }
     for (let i = 0; i < tick.spawns; i++) {
       const kind = pickKind(waves.wave, this.random);
@@ -295,8 +311,44 @@ export class Run {
     if (tick.cleared) {
       player.heal((player.maxHealth - player.health) * (WAVES.clearHeal + this.items.waveHeal));
       this.gems.pullAll();
-      this.events.push({ type: 'waveCleared', wave: waves.wave });
+      const leaving = this.tour && arenaFor(waves.wave + 1) !== this.arena;
+      if (leaving) waves.setBreak(TRAVEL.breakTime);
+      this.events.push({ type: 'waveCleared', wave: waves.wave, leaving });
     }
+  }
+
+  private announceWave(): void {
+    const { wave } = this.waves;
+    this.events.push({ type: 'waveStarted', wave });
+    const boss = bossFor(wave);
+    if (boss) this.spawnBoss(boss);
+  }
+
+  /** Swaps the arena and starts the waiting wave. Loose XP and unopened chests come along. */
+  arrive(): void {
+    const { player, foes, obstacles } = this;
+    if (!this.travelling) return;
+    this.arena = this.travelling;
+    this.travelling = null;
+    obstacles.splice(0, obstacles.length, ...ARENAS[this.arena]);
+    foes.clear();
+    foes.remap();
+    this.bullets.bullets.length = 0;
+    player.x = ARENA.spawn.x;
+    player.y = ARENA.spawn.y;
+    player.vx = player.vy = 0;
+    for (const gem of this.gems.gems) {
+      gem.x = player.x;
+      gem.y = player.y;
+    }
+    const left = this.chests.splice(0);
+    left.forEach(({ tier }, i) => {
+      const angle = (i / left.length) * Math.PI * 2;
+      const at = { x: player.x + Math.cos(angle) * TRAVEL.chestDistance, y: player.y + Math.sin(angle) * TRAVEL.chestDistance };
+      pushOut(at, CHEST.radius, obstacles, ARENA.width, ARENA.height);
+      this.dropChest(at.x, at.y, tier);
+    });
+    this.announceWave();
   }
 
   private fire(dt: number): void {
