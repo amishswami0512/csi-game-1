@@ -140,8 +140,8 @@ export const WEAPONS: readonly WeaponStats[] = [
   weapon('Janus', 'Rare', 24, 3.2, 680, 'Fires forwards and backwards at once', { rear: true, sound: 'janus' }),
   weapon('Plasma Rifle', 'Epic', 120, 4, 650, 'Large bullets that pierce one enemy', { bulletRadius: 11, pierce: 1, sound: 'plasma' }),
   weapon('Comet Sling', 'Epic', 210, 2.1, 260, 'Starts slow, then races away and hits like a cart', { bulletRadius: 9, accel: 1500, knockback: 300, look: 'comet', sound: 'comet' }),
-  weapon('Minigun', 'Legendary', 40, 16, 750, 'Spins up, wide spread', { bulletRadius: 4, spread: 0.32, spinUp: 1.5, sound: 'minigun' }),
-  weapon('Void Cannon', 'Legendary', 300, 1.9, 460, 'Drags enemies in and pierces them all', { bulletRadius: 15, pierce: Infinity, pull: 260, look: 'void', sound: 'voidCannon' }),
+  weapon('Minigun', 'Legendary', 80, 16, 750, 'Spins up, wide spread', { bulletRadius: 4, spread: 0.32, spinUp: 1.5, sound: 'minigun' }),
+  weapon('Void Cannon', 'Legendary', 600, 1.9, 460, 'Drags enemies in and pierces them all', { bulletRadius: 15, pierce: Infinity, pull: 260, look: 'void', sound: 'voidCannon' }),
 ];
 
 export const GUN = {

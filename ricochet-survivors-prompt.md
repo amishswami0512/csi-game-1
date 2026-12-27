@@ -55,8 +55,8 @@ The player holds one weapon. Choosing a weapon card replaces it. All weapons hav
 | Janus | Rare | 24 × 2 | 3.2 | 680 | Fires forwards and backwards at once |
 | Plasma Rifle | Epic | 120 | 4 | 650 | Large bullets, pierces one enemy. Clearly stronger than every Rare and lower gun |
 | Comet Sling | Epic | 210 | 2.1 | 260, speeding up to 1500 | Knocks back |
-| Minigun | Legendary | 40 | 16 | 750 | Spins up, wide spread |
-| Void Cannon | Legendary | 300 | 1.9 | 460 | Drags enemies in, pierces all |
+| Minigun | Legendary | 80 | 16 | 750 | Spins up, wide spread |
+| Void Cannon | Legendary | 600 | 1.9 | 460 | Drags enemies in, pierces all |
 
 Legendaries stay stronger overall than the Plasma Rifle.
 
